@@ -12,6 +12,7 @@ export async function GET() {
       },
       select: {
         id: true,
+        slug: true,
         nameEn: true,
         nameUr: true,
         descriptionEn: true,

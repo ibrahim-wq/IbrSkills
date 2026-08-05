@@ -1,0 +1,73 @@
+import { NextResponse } from "next/server";
+
+import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
+
+type Params = Promise<{
+  id: string;
+}>;
+
+export async function POST(
+  request: Request,
+  { params }: { params: Params }
+) {
+  const session = await auth();
+
+  if (!session?.user) {
+    return NextResponse.json(
+      { error: "Unauthorized" },
+      { status: 401 }
+    );
+  }
+
+  const { id } = await params;
+
+  const userId = (session.user as any).id;
+
+  await prisma.userProgress.upsert({
+
+    where: {
+      userId_lessonId: {
+        userId,
+        lessonId: id,
+      },
+    },
+
+    update: {
+
+      completed: true,
+
+      percentage: 100,
+
+      completedAt: new Date(),
+
+      lastOpenedAt: new Date(),
+
+    },
+
+    create: {
+
+      userId,
+
+      lessonId: id,
+
+      completed: true,
+
+      percentage: 100,
+
+      completedAt: new Date(),
+
+      lastOpenedAt: new Date(),
+
+    },
+
+  });
+
+  return NextResponse.json({
+
+    success: true,
+
+    message: "Lesson completed successfully.",
+
+  });
+}

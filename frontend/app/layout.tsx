@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+
 import "./globals.css";
+import Providers from "./providers";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,8 +15,28 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "IbrSkills",
-  description: "Learn Mathematics & Physics",
+  title: {
+    default: "IbrSkills",
+    template: "%s | IbrSkills",
+  },
+
+  description:
+    "Modern AI Powered Learning Platform for Mathematics, Physics, Chemistry, Biology, Programming, Blender and Unity.",
+
+  applicationName: "IbrSkills",
+
+  keywords: [
+    "IbrSkills",
+    "Education",
+    "AI",
+    "Mathematics",
+    "Physics",
+    "Chemistry",
+    "Biology",
+    "Programming",
+    "Unity",
+    "Blender",
+  ],
 };
 
 export default function RootLayout({
@@ -25,9 +47,14 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable}`}
     >
-      <body>{children}</body>
+      <body className="min-h-screen bg-background antialiased">
+        <Providers>
+          {children}
+        </Providers>
+      </body>
     </html>
   );
 }

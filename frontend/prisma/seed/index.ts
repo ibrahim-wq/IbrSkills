@@ -1,5 +1,7 @@
 import "./subjects";
 import "./mathematics";
+import "./lesson-content";
+import "./quiz";
 //import "./physics";
 //import "./chemistry";
 //import "./biology";

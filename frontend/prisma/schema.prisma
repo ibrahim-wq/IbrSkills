@@ -241,6 +241,7 @@ model QuizQuestion {
   updatedAt DateTime @updatedAt
 
   @@index([quizId])
+  @@unique([quizId, order])
 }
 
 model QuizOption {

@@ -1,18 +1,32 @@
-import { progress } from "@/data/progress";
+import { prisma } from "@/lib/prisma";
 
-export function getLessonProgress(
-  lessonId: string
+export async function getUserProgress(
+  userId: string
 ) {
-  return progress.find(
-    (item) => item.lessonId === lessonId
-  );
-}
+  const totalLessons = await prisma.lesson.count({
+    where: {
+      isPublished: true,
+    },
+  });
 
-export function isLessonCompleted(
-  lessonId: string
-) {
-  return (
-    getLessonProgress(lessonId)?.completed ??
-    false
-  );
+  const completedLessons =
+    await prisma.userProgress.count({
+      where: {
+        userId,
+        completed: true,
+      },
+    });
+
+  const percentage =
+    totalLessons === 0
+      ? 0
+      : Math.round(
+          (completedLessons / totalLessons) * 100
+        );
+
+  return {
+    totalLessons,
+    completedLessons,
+    percentage,
+  };
 }

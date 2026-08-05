@@ -89,7 +89,35 @@ async function seedMathematics() {
     });
   }
 
-  console.log("✅ Mathematics Beginner Units Seeded");
+  const numbersUnit = await prisma.unit.findUnique({
+    where: {
+      levelId_slug: {
+        levelId: beginner.id,
+        slug: "numbers",
+      },
+    },
+  });
+
+  if (numbersUnit) {
+    await prisma.lesson.upsert({
+      where: {
+        unitId_slug: {
+          unitId: numbersUnit.id,
+          slug: "what-are-numbers",
+        },
+      },
+      update: {},
+      create: {
+        unitId: numbersUnit.id,
+        slug: "what-are-numbers",
+        order: 1,
+        titleEn: "What are Numbers?",
+        titleUr: "اعداد کیا ہیں؟",
+      },
+    });
+  }
+
+  console.log("✅ Mathematics Beginner Units + Lessons Seeded");
 }
 
 seedMathematics()
