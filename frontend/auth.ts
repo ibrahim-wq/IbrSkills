@@ -1,9 +1,16 @@
+import bcrypt from "bcrypt";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import bcrypt from "bcrypt";
 
-import authConfig from "./auth.config";
 import { prisma } from "@/lib/prisma";
+import authConfig from "./auth.config";
+
+type AuthUser = {
+  id: string;
+  name: string | null;
+  email: string;
+  role: string;
+};
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   ...authConfig,
@@ -29,10 +36,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       },
 
       async authorize(credentials) {
-        if (
-          !credentials?.email ||
-          !credentials?.password
-        ) {
+        if (!credentials?.email || !credentials?.password) {
           return null;
         }
 
@@ -42,11 +46,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           },
         });
 
-        if (!user) {
-          return null;
-        }
-
-        if (!user.password) {
+        if (!user || !user.password) {
           return null;
         }
 
@@ -72,8 +72,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
-        token.id = user.id;
-        token.role = (user as any).role;
+        const authUser = user as AuthUser;
+
+        token.id = authUser.id;
+        token.role = authUser.role;
       }
 
       return token;
@@ -81,8 +83,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
     async session({ session, token }) {
       if (session.user) {
-        (session.user as any).id = token.id;
-        (session.user as any).role = token.role;
+        session.user = {
+          ...session.user,
+          id: token.id as string,
+          role: token.role as string,
+        };
       }
 
       return session;

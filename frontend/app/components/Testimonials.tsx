@@ -23,7 +23,6 @@ export default function Testimonials() {
   return (
     <section className="bg-[#0d1f0a] py-24">
       <div className="mx-auto max-w-7xl px-6">
-
         <h2 className="text-center text-4xl font-bold text-white">
           What Our Learners Say
         </h2>
@@ -33,29 +32,23 @@ export default function Testimonials() {
         </p>
 
         <div className="mt-16 grid gap-8 md:grid-cols-3">
-
           {testimonials.map((item) => (
             <div
               key={item.name}
               className="rounded-3xl border border-[#C7E85A]/20 bg-[#173314] p-8 transition duration-300 hover:-translate-y-2 hover:border-[#C7E85A]"
             >
               <p className="italic leading-7 text-gray-300">
-                "{item.review}"
+                &ldquo;{item.review}&rdquo;
               </p>
 
               <h3 className="mt-8 text-xl font-bold text-[#C7E85A]">
                 {item.name}
               </h3>
 
-              <p className="text-gray-400">
-                {item.role}
-              </p>
-
+              <p className="text-gray-400">{item.role}</p>
             </div>
           ))}
-
         </div>
-
       </div>
     </section>
   );

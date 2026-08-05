@@ -3,6 +3,10 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 
+type SessionUser = {
+  role?: string;
+};
+
 export async function GET() {
   try {
     const session = await auth();
@@ -14,7 +18,9 @@ export async function GET() {
       );
     }
 
-    if ((session.user as any).role !== "ADMIN") {
+    const user = session.user as SessionUser;
+
+    if (user.role !== "ADMIN") {
       return NextResponse.json(
         { message: "Forbidden" },
         { status: 403 }
@@ -53,7 +59,9 @@ export async function POST(request: Request) {
       );
     }
 
-    if ((session.user as any).role !== "ADMIN") {
+    const user = session.user as SessionUser;
+
+    if (user.role !== "ADMIN") {
       return NextResponse.json(
         { message: "Forbidden" },
         { status: 403 }
@@ -65,16 +73,12 @@ export async function POST(request: Request) {
     const subject = await prisma.subject.create({
       data: {
         slug: body.slug,
-
         nameEn: body.nameEn,
         nameUr: body.nameUr,
-
         descriptionEn: body.descriptionEn,
         descriptionUr: body.descriptionUr,
-
         color: body.color,
         icon: body.icon,
-
         isPublished: false,
       },
     });

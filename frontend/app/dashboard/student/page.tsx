@@ -2,25 +2,29 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import {
-  BookOpen,
-  Trophy,
-  Flame,
   BarChart3,
+  BookOpen,
+  Flame,
+  Trophy,
 } from "lucide-react";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 
-import { getResumeLesson } from "@/lib/resume-learning";
 import { getUserProgress } from "@/lib/progress";
-import { getUserXP } from "@/lib/xp";
+import { getResumeLesson } from "@/lib/resume-learning";
 import { getUserStreak } from "@/lib/streak";
+import { getUserXP } from "@/lib/xp";
 
+import StatsCard from "@/components/dashboard/StatsCard";
 import AppLayout from "@/components/layout/AppLayout";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import ProgressBar from "@/components/ui/ProgressBar";
-import StatsCard from "@/components/dashboard/StatsCard";
+
+type SessionUser = {
+  id: string;
+};
 
 export default async function StudentDashboard() {
   const session = await auth();
@@ -29,7 +33,7 @@ export default async function StudentDashboard() {
     redirect("/login");
   }
 
-  const userId = (session.user as any).id;
+  const userId = (session.user as SessionUser).id;
 
   const [
     resumeLesson,
@@ -64,11 +68,8 @@ export default async function StudentDashboard() {
 
   return (
     <AppLayout>
-
       <div className="space-y-8">
-
         <section>
-
           <h1 className="text-4xl font-bold">
             🎓 Student Dashboard
           </h1>
@@ -80,11 +81,9 @@ export default async function StudentDashboard() {
               {session.user.name}
             </span>
           </p>
-
         </section>
 
         <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-
           <StatsCard
             title="Subjects"
             value={subjects.length}
@@ -108,11 +107,9 @@ export default async function StudentDashboard() {
             value={`${streak.streak} Day${streak.streak === 1 ? "" : "s"}`}
             icon={<Flame size={40} />}
           />
-
         </section>
 
         <Card>
-
           <h2 className="text-2xl font-bold mb-4">
             Overall Learning Progress
           </h2>
@@ -124,7 +121,6 @@ export default async function StudentDashboard() {
           </p>
 
           <div className="mt-4 space-y-1 text-sm text-slate-500">
-
             <p>
               XP Points: <strong>{xp.totalXP}</strong>
             </p>
@@ -142,99 +138,70 @@ export default async function StudentDashboard() {
               <strong>
                 {streak.lastLearningDate
                   ? new Date(
-                      streak.lastLearningDate
-                    ).toLocaleDateString()
+                    streak.lastLearningDate
+                  ).toLocaleDateString()
                   : "Never"}
               </strong>
             </p>
-
           </div>
-
         </Card>
 
         <Card>
-
           <div className="flex items-center justify-between">
-
             <div>
-
               <h2 className="text-2xl font-bold">
                 Resume Learning
               </h2>
 
               <p className="text-slate-500 mt-2">
-
                 {resumeLesson
                   ? resumeLesson.titleEn
                   : "You haven't started learning yet."}
-
               </p>
-
             </div>
 
             {resumeLesson ? (
-
               <Link href={`/lessons/${resumeLesson.id}`}>
-
                 <Button>
                   Resume
                 </Button>
-
               </Link>
-
             ) : (
-
               <Link href="/subjects">
-
                 <Button>
                   Start Learning
                 </Button>
-
               </Link>
-
             )}
-
           </div>
-
         </Card>
 
         <Card>
-
           <h2 className="text-2xl font-bold mb-6">
             Available Subjects
           </h2>
 
           <div className="space-y-4">
-
             {subjects.map((subject) => {
-
               const lessonCount =
                 subject.levels.reduce((levelTotal, level) => {
-
                   return (
                     levelTotal +
                     level.units.reduce((unitTotal, unit) => {
-
                       return (
                         unitTotal +
                         unit.lessons.length
                       );
-
                     }, 0)
-
                   );
-
                 }, 0);
 
               return (
-
                 <div
                   key={subject.id}
                   className="flex items-center justify-between border rounded-xl p-4"
                 >
-
                   <div>
-
                     <h3 className="font-semibold">
                       {subject.nameEn}
                     </h3>
@@ -242,29 +209,19 @@ export default async function StudentDashboard() {
                     <p className="text-sm text-slate-500">
                       {lessonCount} Lessons
                     </p>
-
                   </div>
 
                   <Link href={`/subjects/${subject.slug}`}>
-
                     <Button>
                       Open
                     </Button>
-
                   </Link>
-
                 </div>
-
               );
-
             })}
-
           </div>
-
         </Card>
-
       </div>
-
     </AppLayout>
   );
 }

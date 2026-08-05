@@ -3,6 +3,10 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 
+type SessionUser = {
+  id: string;
+};
+
 type Params = Promise<{
   id: string;
 }>;
@@ -22,10 +26,9 @@ export async function POST(
 
   const { id } = await params;
 
-  const userId = (session.user as any).id;
+  const userId = (session.user as SessionUser).id;
 
   await prisma.userProgress.upsert({
-
     where: {
       userId_lessonId: {
         userId,
@@ -34,40 +37,24 @@ export async function POST(
     },
 
     update: {
-
       completed: true,
-
       percentage: 100,
-
       completedAt: new Date(),
-
       lastOpenedAt: new Date(),
-
     },
 
     create: {
-
       userId,
-
       lessonId: id,
-
       completed: true,
-
       percentage: 100,
-
       completedAt: new Date(),
-
       lastOpenedAt: new Date(),
-
     },
-
   });
 
   return NextResponse.json({
-
     success: true,
-
     message: "Lesson completed successfully.",
-
   });
 }

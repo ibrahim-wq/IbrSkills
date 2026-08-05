@@ -23,7 +23,6 @@ export default function Testimonials() {
   return (
     <section className="bg-[#0d1f0a] py-24">
       <div className="mx-auto max-w-7xl px-6">
-
         <h2 className="text-center text-4xl font-bold text-white">
           What Our Students Say
         </h2>
@@ -41,7 +40,7 @@ export default function Testimonials() {
               <div className="text-5xl">⭐⭐⭐⭐⭐</div>
 
               <p className="mt-6 text-gray-300 leading-7">
-                "{item.review}"
+                &ldquo;{item.review}&rdquo;
               </p>
 
               <h3 className="mt-8 text-xl font-bold text-[#C7E85A]">
@@ -54,7 +53,6 @@ export default function Testimonials() {
             </div>
           ))}
         </div>
-
       </div>
     </section>
   );

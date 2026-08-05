@@ -1,230 +1,96 @@
-import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { NextResponse } from "next/server";
 
+type SubmittedAnswer = {
+  questionId: string;
+  optionId: string;
+};
 
-export async function POST(
-  request: Request
-) {
-
+export async function POST(request: Request) {
   try {
-
-
     const body = await request.json();
 
-
-    const {
-      quizId,
-      answers,
-    } = body;
-
-
+    const { quizId, answers } = body;
 
     if (!quizId || !answers) {
-
       return NextResponse.json(
         {
-          success:false,
-          error:"Invalid data",
+          success: false,
+          error: "Invalid data",
         },
         {
-          status:400,
+          status: 400,
         }
       );
-
     }
-
-
-
-
 
     const quiz = await prisma.quiz.findUnique({
-
-      where:{
-        id:quizId,
+      where: {
+        id: quizId,
       },
-
-
-      include:{
-
-
-        questions:{
-
-
-          include:{
-
-
-            options:true,
-
-
+      include: {
+        questions: {
+          include: {
+            options: true,
           },
-
-
         },
-
-
       },
-
-
     });
 
-
-
-
-
-    if(!quiz){
-
-
+    if (!quiz) {
       return NextResponse.json(
-
         {
-          success:false,
-          error:"Quiz not found",
+          success: false,
+          error: "Quiz not found",
         },
-
         {
-          status:404,
+          status: 404,
         }
-
       );
-
-
     }
-
-
-
-
-
-
 
     let correctAnswers = 0;
 
-
-
-
-
-    quiz.questions.forEach((question)=>{
-
-
-      const userAnswer = answers.find(
-
-        (answer:any)=>
-
-          answer.questionId === question.id
-
+    quiz.questions.forEach((question) => {
+      const userAnswer = (answers as SubmittedAnswer[]).find(
+        (answer) => answer.questionId === question.id
       );
-
-
-
 
       const correctOption = question.options.find(
-
-        option => option.isCorrect
-
+        (option) => option.isCorrect
       );
 
-
-
-
-
-      if(
-
-        userAnswer?.optionId === correctOption?.id
-
-      ){
-
+      if (userAnswer?.optionId === correctOption?.id) {
         correctAnswers++;
-
       }
-
-
-
     });
-
-
-
-
-
-
 
     const totalQuestions = quiz.questions.length;
 
-
-
-
-
     const score = Math.round(
-
       (correctAnswers / totalQuestions) * 100
-
     );
-
-
-
-
-
 
     const passed = score >= quiz.passingMarks;
 
-
-
-
-
-
-
     return NextResponse.json({
-
-      success:true,
-
-
-      data:{
-
-
+      success: true,
+      data: {
         correctAnswers,
-
-
         totalQuestions,
-
-
         score,
-
-
         passed,
-
-
       },
-
-
     });
-
-
-
-
-
-  }
-
-  catch(error){
-
-
+  } catch (error) {
     return NextResponse.json(
-
       {
-
-        success:false,
-
-        error:String(error),
-
+        success: false,
+        error: String(error),
       },
-
       {
-
-        status:500,
-
+        status: 500,
       }
-
     );
-
-
   }
-
-
 }
