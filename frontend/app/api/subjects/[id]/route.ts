@@ -1,9 +1,13 @@
-import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { NextResponse } from "next/server";
+
+type Params = Promise<{
+  id: string;
+}>;
 
 export async function GET(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Params }
 ) {
   try {
     const { id } = await params;
@@ -11,6 +15,7 @@ export async function GET(
     const subject = await prisma.subject.findUnique({
       where: {
         id,
+        isPublished: true,
       },
       include: {
         levels: {
@@ -24,8 +29,18 @@ export async function GET(
               },
               include: {
                 lessons: {
+                  where: {
+                    isPublished: true,
+                  },
                   orderBy: {
                     order: "asc",
+                  },
+                  select: {
+                    id: true,
+                    slug: true,
+                    titleEn: true,
+                    titleUr: true,
+                    estimatedMinutes: true,
                   },
                 },
               },
@@ -39,9 +54,11 @@ export async function GET(
       return NextResponse.json(
         {
           success: false,
-          message: "Subject not found",
+          error: "Subject not found",
         },
-        { status: 404 }
+        {
+          status: 404,
+        }
       );
     }
 
@@ -55,7 +72,9 @@ export async function GET(
         success: false,
         error: String(error),
       },
-      { status: 500 }
+      {
+        status: 500,
+      }
     );
   }
 }

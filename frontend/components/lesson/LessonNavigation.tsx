@@ -17,50 +17,34 @@ export default function LessonNavigation({
   nextLesson,
 }: Props) {
   return (
-    <div className="flex items-center justify-between mt-10">
-
+    <div className="mt-10 flex items-center justify-between">
       <div>
-
         {previousLesson ? (
-
-          <Link
-            href={`/lessons/${previousLesson.id}`}
-          >
+          <Link href={`/lessons/${previousLesson.id}`}>
             <Button>
-              ← {previousLesson.titleEn}
+              ← Previous Lesson
             </Button>
           </Link>
-
         ) : (
-
-          <div />
-
+          <Button disabled>
+            ← Previous Lesson
+          </Button>
         )}
-
       </div>
 
       <div>
-
         {nextLesson ? (
-
-          <Link
-            href={`/lessons/${nextLesson.id}`}
-          >
+          <Link href={`/lessons/${nextLesson.id}`}>
             <Button>
-              {nextLesson.titleEn} →
+              Next Lesson →
             </Button>
           </Link>
-
         ) : (
-
           <Button disabled>
-            Course Completed 🎉
+            Course Finished 🎉
           </Button>
-
         )}
-
       </div>
-
     </div>
   );
 }

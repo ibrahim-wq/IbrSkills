@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 type Subject = {
@@ -49,9 +50,7 @@ export default function SubjectsPage() {
 
   return (
     <div className="min-h-screen bg-slate-950 p-10 text-white">
-      <h1 className="mb-8 text-4xl font-bold">
-        Subjects
-      </h1>
+      <h1 className="mb-8 text-4xl font-bold">Subjects</h1>
 
       {subjects.length === 0 ? (
         <div className="rounded-xl border border-slate-700 bg-slate-900 p-6">
@@ -60,26 +59,19 @@ export default function SubjectsPage() {
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {subjects.map((subject) => (
-            <div
+            <Link
               key={subject.id}
-              className="rounded-xl border border-slate-700 bg-slate-900 p-6 transition hover:border-blue-500"
+              href={`/subjects/${subject.slug}`}
+              className="block rounded-xl border border-slate-700 bg-slate-900 p-6 transition hover:border-blue-500 hover:bg-slate-800"
             >
-              <h2 className="text-2xl font-bold">
-                {subject.nameEn}
-              </h2>
+              <h2 className="text-2xl font-bold">{subject.nameEn}</h2>
 
-              <p className="mt-1 text-slate-400">
-                {subject.nameUr}
-              </p>
+              <p className="mt-1 text-slate-400">{subject.nameUr}</p>
 
-              <p className="mt-4 text-slate-300">
-                {subject.descriptionEn}
-              </p>
+              <p className="mt-4 text-slate-300">{subject.descriptionEn}</p>
 
-              <p className="mt-4 text-sm text-blue-400">
-                {subject.slug}
-              </p>
-            </div>
+              <p className="mt-4 text-sm text-blue-400">{subject.slug}</p>
+            </Link>
           ))}
         </div>
       )}

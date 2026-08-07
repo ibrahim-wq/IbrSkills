@@ -4,7 +4,7 @@ import authConfig from "./auth.config";
 const { auth } = NextAuth(authConfig);
 
 export default auth(() => {
-  // Future middleware logic yahan likhenge.
+  // Future proxy logic
 });
 
 export const config = {

@@ -1,63 +1,54 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useTransition } from "react";
+
+import Button from "@/components/ui/Button";
 
 type Props = {
   lessonId: string;
-  initialCompleted: boolean;
+  completed: boolean;
 };
 
 export default function CompleteLessonButton({
   lessonId,
-  initialCompleted,
+  completed,
 }: Props) {
-  const [loading, setLoading] = useState(false);
-  const [completed, setCompleted] = useState(initialCompleted);
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
 
   async function completeLesson() {
-    if (completed) return;
+    console.log("BUTTON CLICKED");
 
-    try {
-      setLoading(true);
+    const response = await fetch("/api/progress", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        lessonId,
+      }),
+    });
 
-      const res = await fetch("/api/progress", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          lessonId,
-        }),
+    console.log(await response.json());
+
+    if (response.ok) {
+      startTransition(() => {
+        router.refresh();
       });
-
-      if (!res.ok) {
-        throw new Error("Failed to save progress");
-      }
-
-      setCompleted(true);
-    } catch (error) {
-      console.error(error);
-      alert("Unable to save progress.");
-    } finally {
-      setLoading(false);
     }
   }
 
   return (
-    <button
+    <Button
       onClick={completeLesson}
-      disabled={loading || completed}
-      className={`px-6 py-3 rounded-lg text-white font-semibold transition ${
-        completed
-          ? "bg-green-600"
-          : "bg-blue-600 hover:bg-blue-700"
-      }`}
+      disabled={completed || pending}
     >
-      {loading
-        ? "Saving..."
-        : completed
-        ? "Completed ✅"
-        : "Complete Lesson"}
-    </button>
+      {completed
+        ? "✅ Lesson Completed"
+        : pending
+          ? "Saving..."
+          : "Complete Lesson"}
+    </Button>
   );
 }

@@ -1,53 +1,61 @@
 "use client";
 
-import { useTransition } from "react";
-import { useRouter } from "next/navigation";
-
-import Button from "@/components/ui/Button";
+import { useState } from "react";
 
 type Props = {
   lessonId: string;
-  completed: boolean;
+  initialCompleted: boolean;
 };
 
 export default function CompleteLessonButton({
   lessonId,
-  completed,
+  initialCompleted,
 }: Props) {
-  const router = useRouter();
-
-  const [pending, startTransition] = useTransition();
+  const [completed, setCompleted] = useState(initialCompleted);
+  const [loading, setLoading] = useState(false);
 
   async function completeLesson() {
-    const response = await fetch("/api/progress", {
-      method: "POST",
+    if (completed || loading) {
+      return;
+    }
 
-      headers: {
-        "Content-Type": "application/json",
-      },
+    try {
+      setLoading(true);
 
-      body: JSON.stringify({
-        lessonId,
-      }),
-    });
+      const response = await fetch(
+        `/api/lessons/${lessonId}/complete`,
+        {
+          method: "POST",
+        }
+      );
 
-    if (response.ok) {
-      startTransition(() => {
-        router.refresh();
-      });
+      if (!response.ok) {
+        throw new Error("Failed to complete lesson");
+      }
+
+      setCompleted(true);
+    } catch (error) {
+      console.error(error);
+      alert("Failed to complete lesson.");
+    } finally {
+      setLoading(false);
     }
   }
 
   return (
-    <Button
+    <button
       onClick={completeLesson}
-      disabled={completed || pending}
+      disabled={completed || loading}
+      className={`rounded-lg px-6 py-3 font-semibold text-white transition ${completed
+          ? "bg-green-600 cursor-not-allowed"
+          : "bg-blue-600 hover:bg-blue-700"
+        }`}
     >
-      {completed
-        ? "✅ Lesson Completed"
-        : pending
+      {loading
         ? "Saving..."
-        : "Complete Lesson"}
-    </Button>
+        : completed
+          ? "Completed ✅"
+          : "Mark as Complete"}
+    </button>
   );
 }

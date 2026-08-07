@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "Lesson" ADD COLUMN     "xpReward" INTEGER NOT NULL DEFAULT 50;

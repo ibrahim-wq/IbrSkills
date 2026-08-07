@@ -28,6 +28,13 @@ export async function POST(
 
   const userId = (session.user as SessionUser).id;
 
+  // 🔍 TEMPORARY LOGS FOR DEBUGGING
+  console.log("--- COMPLETE API DEBUG ---");
+  console.log("SESSION USER:", session.user);
+  console.log("USER ID:", userId);
+  console.log("LESSON ID:", id);
+  console.log("--------------------------");
+
   await prisma.userProgress.upsert({
     where: {
       userId_lessonId: {

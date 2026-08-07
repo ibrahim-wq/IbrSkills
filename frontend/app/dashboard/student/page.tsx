@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import {
@@ -9,18 +8,19 @@ import {
 } from "lucide-react";
 
 import { auth } from "@/auth";
+import { getAchievements } from "@/lib/achievements";
+import { getTodayGoal } from "@/lib/dailyGoals";
+import { getStudentDashboard } from "@/lib/dashboard";
 import { prisma } from "@/lib/prisma";
 
-import { getUserProgress } from "@/lib/progress";
-import { getResumeLesson } from "@/lib/resume-learning";
-import { getUserStreak } from "@/lib/streak";
-import { getUserXP } from "@/lib/xp";
-
-import StatsCard from "@/components/dashboard/StatsCard";
+import AchievementCard from "@/components/dashboard/AchievementCard";
+import DailyGoalCard from "@/components/dashboard/DailyGoalCard";
+import LevelSection from "@/components/dashboard/LevelSection";
+import ProgressSection from "@/components/dashboard/ProgressSection";
+import ResumeSection from "@/components/dashboard/ResumeSection";
+import StudentStats from "@/components/dashboard/StudentStats";
+import SubjectSection from "@/components/dashboard/SubjectSection";
 import AppLayout from "@/components/layout/AppLayout";
-import Button from "@/components/ui/Button";
-import Card from "@/components/ui/Card";
-import ProgressBar from "@/components/ui/ProgressBar";
 
 type SessionUser = {
   id: string;
@@ -35,43 +35,50 @@ export default async function StudentDashboard() {
 
   const userId = (session.user as SessionUser).id;
 
-  const [
-    resumeLesson,
-    progress,
-    xp,
-    streak,
-    subjects,
-  ] = await Promise.all([
-    getResumeLesson(userId),
-    getUserProgress(userId),
-    getUserXP(userId),
-    getUserStreak(userId),
+  const dashboard = await getStudentDashboard(userId);
 
-    prisma.subject.findMany({
-      include: {
-        levels: {
-          include: {
-            units: {
-              include: {
-                lessons: {
-                  where: {
-                    isPublished: true,
-                  },
+  if (!dashboard) {
+    redirect("/login");
+  }
+
+  const {
+    progress,
+    streak,
+    resumeLesson,
+    user,
+    levelStats,
+  } = dashboard;
+
+  const achievements = getAchievements(
+    progress.completedLessons
+  );
+
+  const dailyGoal = await getTodayGoal(userId);
+
+  const subjects = await prisma.subject.findMany({
+    include: {
+      levels: {
+        include: {
+          units: {
+            include: {
+              lessons: {
+                where: {
+                  isPublished: true,
                 },
               },
             },
           },
         },
       },
-    }),
-  ]);
+    },
+  });
 
   return (
     <AppLayout>
       <div className="space-y-8">
         <section>
           <h1 className="text-4xl font-bold">
-            🎓 Student Dashboard
+            Student Dashboard
           </h1>
 
           <p className="text-slate-500 mt-2">
@@ -83,144 +90,58 @@ export default async function StudentDashboard() {
           </p>
         </section>
 
-        <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-          <StatsCard
-            title="Subjects"
-            value={subjects.length}
-            icon={<BookOpen size={40} />}
+        <StudentStats
+          subjectCount={subjects.length}
+          lessonCount={progress.totalLessons}
+          totalXP={user.totalXP}
+          streak={streak.streak}
+          icons={{
+            subject: <BookOpen size={40} />,
+            lesson: <BarChart3 size={40} />,
+            xp: <Trophy size={40} />,
+            streak: <Flame size={40} />,
+          }}
+        />
+
+        <LevelSection
+          level={levelStats.level}
+          totalXP={user.totalXP}
+          xpIntoCurrentLevel={levelStats.xpIntoCurrentLevel}
+          xpNeededForNextLevel={levelStats.xpNeededForNextLevel}
+          progressToNextLevel={levelStats.progressToNextLevel}
+        />
+
+        {achievements.length > 0 && (
+          <AchievementCard
+            title={achievements[0].title}
+            description={achievements[0].description}
+            progress={achievements[0].progress}
+            completed={achievements[0].completed}
           />
+        )}
 
-          <StatsCard
-            title="Lessons"
-            value={progress.totalLessons}
-            icon={<BarChart3 size={40} />}
+        {dailyGoal && (
+          <DailyGoalCard
+            targetLessons={dailyGoal.targetLessons}
+            completedLessons={dailyGoal.completedLessons}
+            targetXP={dailyGoal.targetXP}
+            earnedXP={dailyGoal.earnedXP}
+            completed={dailyGoal.completed}
           />
+        )}
 
-          <StatsCard
-            title="XP Points"
-            value={xp.totalXP}
-            icon={<Trophy size={40} />}
-          />
+        <ProgressSection
+          percentage={progress.percentage}
+          completedLessons={progress.completedLessons}
+          totalLessons={progress.totalLessons}
+          totalXP={user.totalXP}
+          streak={streak.streak}
+          lastLearningDate={streak.lastLearningDate}
+        />
 
-          <StatsCard
-            title="Learning Streak"
-            value={`${streak.streak} Day${streak.streak === 1 ? "" : "s"}`}
-            icon={<Flame size={40} />}
-          />
-        </section>
+        <ResumeSection lesson={resumeLesson} />
 
-        <Card>
-          <h2 className="text-2xl font-bold mb-4">
-            Overall Learning Progress
-          </h2>
-
-          <ProgressBar value={progress.percentage} />
-
-          <p className="mt-4 text-slate-600">
-            {progress.completedLessons} of {progress.totalLessons} lessons completed
-          </p>
-
-          <div className="mt-4 space-y-1 text-sm text-slate-500">
-            <p>
-              XP Points: <strong>{xp.totalXP}</strong>
-            </p>
-
-            <p>
-              Current Streak:{" "}
-              <strong>
-                {streak.streak} Day{streak.streak === 1 ? "" : "s"}
-              </strong>
-            </p>
-
-            <p>
-              Last Learning:
-              {" "}
-              <strong>
-                {streak.lastLearningDate
-                  ? new Date(
-                    streak.lastLearningDate
-                  ).toLocaleDateString()
-                  : "Never"}
-              </strong>
-            </p>
-          </div>
-        </Card>
-
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-2xl font-bold">
-                Resume Learning
-              </h2>
-
-              <p className="text-slate-500 mt-2">
-                {resumeLesson
-                  ? resumeLesson.titleEn
-                  : "You haven't started learning yet."}
-              </p>
-            </div>
-
-            {resumeLesson ? (
-              <Link href={`/lessons/${resumeLesson.id}`}>
-                <Button>
-                  Resume
-                </Button>
-              </Link>
-            ) : (
-              <Link href="/subjects">
-                <Button>
-                  Start Learning
-                </Button>
-              </Link>
-            )}
-          </div>
-        </Card>
-
-        <Card>
-          <h2 className="text-2xl font-bold mb-6">
-            Available Subjects
-          </h2>
-
-          <div className="space-y-4">
-            {subjects.map((subject) => {
-              const lessonCount =
-                subject.levels.reduce((levelTotal, level) => {
-                  return (
-                    levelTotal +
-                    level.units.reduce((unitTotal, unit) => {
-                      return (
-                        unitTotal +
-                        unit.lessons.length
-                      );
-                    }, 0)
-                  );
-                }, 0);
-
-              return (
-                <div
-                  key={subject.id}
-                  className="flex items-center justify-between border rounded-xl p-4"
-                >
-                  <div>
-                    <h3 className="font-semibold">
-                      {subject.nameEn}
-                    </h3>
-
-                    <p className="text-sm text-slate-500">
-                      {lessonCount} Lessons
-                    </p>
-                  </div>
-
-                  <Link href={`/subjects/${subject.slug}`}>
-                    <Button>
-                      Open
-                    </Button>
-                  </Link>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
+        <SubjectSection subjects={subjects} />
       </div>
     </AppLayout>
   );

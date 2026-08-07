@@ -1,19 +1,16 @@
-import { NextResponse } from "next/server";
-import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { NextResponse } from "next/server";
+
+type Params = Promise<{
+  id: string;
+}>;
 
 export async function GET(
   request: Request,
-  {
-    params,
-  }: {
-    params: Promise<{ id: string }>;
-  }
+  { params }: { params: Params }
 ) {
   try {
     const { id } = await params;
-
-    const session = await auth();
 
     const unit = await prisma.unit.findUnique({
       where: {
@@ -27,6 +24,14 @@ export async function GET(
           orderBy: {
             order: "asc",
           },
+          select: {
+            id: true,
+            slug: true,
+            titleEn: true,
+            titleUr: true,
+            descriptionEn: true,
+            estimatedMinutes: true,
+          },
         },
       },
     });
@@ -35,7 +40,7 @@ export async function GET(
       return NextResponse.json(
         {
           success: false,
-          message: "Unit not found",
+          error: "Unit not found",
         },
         {
           status: 404,
@@ -43,62 +48,10 @@ export async function GET(
       );
     }
 
-    let completedLessonIds: string[] = [];
-
-    if (session?.user?.email) {
-      const user = await prisma.user.findUnique({
-        where: {
-          email: session.user.email,
-        },
-      });
-
-      if (user) {
-        const progress = await prisma.userProgress.findMany({
-          where: {
-            userId: user.id,
-            completed: true,
-          },
-          select: {
-            lessonId: true,
-          },
-        });
-
-        completedLessonIds = progress.map(
-          (item) => item.lessonId
-        );
-      }
-    }
-
-    const lessons = unit.lessons.map((lesson) => ({
-      ...lesson,
-      completed: completedLessonIds.includes(
-        lesson.id
-      ),
-    }));
-
-    const completedLessons =
-      lessons.filter(
-        (lesson) => lesson.completed
-      ).length;
-
-    const progress =
-      lessons.length === 0
-        ? 0
-        : Math.round(
-            (completedLessons / lessons.length) * 100
-          );
-
     return NextResponse.json({
       success: true,
-      data: {
-        ...unit,
-        lessons,
-        progress,
-        completedLessons,
-        totalLessons: lessons.length,
-      },
+      data: unit,
     });
-
   } catch (error) {
     return NextResponse.json(
       {
