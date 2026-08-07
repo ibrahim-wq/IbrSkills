@@ -11,7 +11,6 @@ import { auth } from "@/auth";
 import { getAchievements } from "@/lib/achievements";
 import { getTodayGoal } from "@/lib/dailyGoals";
 import { getStudentDashboard } from "@/lib/dashboard";
-import { prisma } from "@/lib/prisma";
 
 import AchievementCard from "@/components/dashboard/AchievementCard";
 import DailyGoalCard from "@/components/dashboard/DailyGoalCard";
@@ -19,7 +18,7 @@ import LevelSection from "@/components/dashboard/LevelSection";
 import ProgressSection from "@/components/dashboard/ProgressSection";
 import ResumeSection from "@/components/dashboard/ResumeSection";
 import StudentStats from "@/components/dashboard/StudentStats";
-import SubjectSection from "@/components/dashboard/SubjectSection";
+import SubjectProgressCard from "@/components/dashboard/SubjectProgressCard";
 import AppLayout from "@/components/layout/AppLayout";
 
 type SessionUser = {
@@ -47,6 +46,8 @@ export default async function StudentDashboard() {
     resumeLesson,
     user,
     levelStats,
+    subjectProgress,
+    subjectCount,
   } = dashboard;
 
   const achievements = getAchievements(
@@ -54,24 +55,6 @@ export default async function StudentDashboard() {
   );
 
   const dailyGoal = await getTodayGoal(userId);
-
-  const subjects = await prisma.subject.findMany({
-    include: {
-      levels: {
-        include: {
-          units: {
-            include: {
-              lessons: {
-                where: {
-                  isPublished: true,
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-  });
 
   return (
     <AppLayout>
@@ -91,7 +74,7 @@ export default async function StudentDashboard() {
         </section>
 
         <StudentStats
-          subjectCount={subjects.length}
+          subjectCount={subjectCount}
           lessonCount={progress.totalLessons}
           totalXP={user.totalXP}
           streak={streak.streak}
@@ -141,7 +124,7 @@ export default async function StudentDashboard() {
 
         <ResumeSection lesson={resumeLesson} />
 
-        <SubjectSection subjects={subjects} />
+        <SubjectProgressCard subjects={subjectProgress} />
       </div>
     </AppLayout>
   );

@@ -1,49 +1,130 @@
-# IbrSkills
+# 🎓 IbrSkills
 
-A modern AI-powered learning platform for Mathematics, Physics, and Artificial Intelligence.
+> A modern AI-powered Learning Management System (LMS) for Mathematics, Physics and Artificial Intelligence.
 
----
-
-# Tech Stack
-
-- Next.js 16
-- React
-- TypeScript
-- Prisma ORM
-- PostgreSQL
-- NextAuth
-- Tailwind CSS
-- Lucide React
+![Next.js](https://img.shields.io/badge/Next.js-16-black)
+![React](https://img.shields.io/badge/React-19-blue)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)
+![Prisma](https://img.shields.io/badge/Prisma-7-2D3748)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-blue)
+![License](https://img.shields.io/badge/License-MIT-green)
 
 ---
 
-# Requirements
+# 📖 About
 
-Install the following software:
+IbrSkills is a complete Learning Management System (LMS) built with modern web technologies.
 
-- Git
-- Node.js (Latest LTS)
-- PostgreSQL
-- pgAdmin (Optional)
-- Visual Studio Code
+The goal of the project is to create one platform where students can learn:
+
+- Mathematics
+- Physics
+- Artificial Intelligence
+
+The platform includes authentication, dashboards, quizzes, gamification, progress tracking, XP, levels, achievements and much more.
 
 ---
 
-# Clone Project
+# ✨ Features
+
+## Authentication
+
+- Login System
+- Protected Routes
+- Session Management
+- Role-based Authentication
+
+---
+
+## Learning System
+
+- Subjects
+- Levels
+- Units
+- Lessons
+- Content Blocks
+- Lesson Navigation
+
+---
+
+## Quiz System
+
+- Multiple Choice Questions
+- Instant Validation
+- Score Calculation
+
+---
+
+## Gamification
+
+- XP Rewards
+- Level System
+- Daily Goals
+- Learning Streak
+- Achievements
+- Resume Learning
+
+---
+
+## Dashboard
+
+- Student Dashboard
+- XP Card
+- Level Progress
+- Daily Goal Card
+- Learning Statistics
+- Progress Tracking
+
+---
+
+# 🛠 Tech Stack
+
+| Technology | Purpose |
+|------------|---------|
+| Next.js 16 | Frontend |
+| React | UI |
+| TypeScript | Type Safety |
+| Prisma ORM | Database ORM |
+| PostgreSQL | Database |
+| NextAuth | Authentication |
+| Tailwind CSS | Styling |
+| Lucide React | Icons |
+
+---
+
+# 📂 Project Structure
+
+```text
+frontend
+│
+├── app/
+├── components/
+├── lib/
+├── prisma/
+├── public/
+├── auth.ts
+├── proxy.ts
+├── package.json
+└── README.md
+```
+
+---
+
+# ⚙️ Installation
+
+## Clone Repository
 
 ```bash
 git clone https://github.com/ibrahim-wq/IbrSkills.git
 ```
 
-Go into the frontend folder:
+Go inside project
 
 ```bash
 cd IbrSkills/frontend
 ```
 
----
-
-# Install Dependencies
+Install packages
 
 ```bash
 npm install
@@ -51,9 +132,9 @@ npm install
 
 ---
 
-# Environment Variables
+# 🔐 Environment Variables
 
-Create a `.env` file inside the frontend folder.
+Create a `.env` file.
 
 Example:
 
@@ -65,157 +146,9 @@ AUTH_SECRET="YOUR_SECRET"
 AUTH_URL="http://localhost:3000"
 ```
 
-Replace the values with your own configuration.
-
 ---
 
-# Prisma
-
-Generate Prisma Client:
-
-```bash
-npx prisma generate
-```
-
-Apply migrations:
-
-```bash
-npx prisma migrate deploy
-```
-
-For development:
-
-```bash
-npx prisma migrate dev
-```
-
-Open Prisma Studio:
-
-```bash
-npx prisma studio
-```
-
----
-
-# Run Project
-
-```bash
-npm run dev
-```
-
-Open:
-
-http://localhost:3000
-
----
-
-# Build
-
-```bash
-npm run build
-```
-
----
-
-# Git Workflow
-
-Check status:
-
-```bash
-git status
-```
-
-Stage changes:
-
-```bash
-git add .
-```
-
-Commit:
-
-```bash
-git commit -m "Meaningful commit message"
-```
-
-Push:
-
-```bash
-git push origin main
-```
-
-Pull latest changes:
-
-```bash
-git pull origin main
-```
-
----
-
-# Current Features
-
-- Authentication
-- Student Dashboard
-- Subject System
-- Level System
-- Unit System
-- Lesson System
-- Quiz System
-- XP System
-- Level Progression
-- Daily Goals
-- Resume Learning
-- Achievement System
-- Progress Tracking
-
----
-
-# Project Structure
-
-```
-frontend
-│
-├── app
-├── components
-├── lib
-├── prisma
-├── public
-├── styles
-├── auth.ts
-├── proxy.ts
-└── package.json
-```
-
----
-
-# Database
-
-Database Name:
-
-```
-ibrskills
-```
-
-ORM:
-
-```
-Prisma
-```
-
-Database:
-
-```
-PostgreSQL
-```
-
----
-
-# Useful Commands
-
-Start Development Server
-
-```bash
-npm run dev
-```
+# 🗄 Database Setup
 
 Generate Prisma Client
 
@@ -223,7 +156,7 @@ Generate Prisma Client
 npx prisma generate
 ```
 
-Create Migration
+Run Migrations
 
 ```bash
 npx prisma migrate dev
@@ -235,7 +168,23 @@ Open Prisma Studio
 npx prisma studio
 ```
 
-Build Project
+---
+
+# ▶️ Run Project
+
+```bash
+npm run dev
+```
+
+Open
+
+```
+http://localhost:3000
+```
+
+---
+
+# 🏗 Build
 
 ```bash
 npm run build
@@ -243,40 +192,75 @@ npm run build
 
 ---
 
-# Completed Milestones
+# 📦 Git Workflow
 
-- Foundation Setup
-- Authentication
-- Subjects
-- Units
-- Lessons
-- Quiz System
-- Progress Tracking
-- XP & Levels
-- Daily Goals
-- Student Dashboard
+Check status
+
+```bash
+git status
+```
+
+Stage changes
+
+```bash
+git add .
+```
+
+Commit
+
+```bash
+git commit -m "Meaningful message"
+```
+
+Push
+
+```bash
+git push origin main
+```
 
 ---
 
-# Upcoming Features
+# 🚀 Completed Milestones
+
+- ✅ Authentication
+- ✅ Student Dashboard
+- ✅ Subjects
+- ✅ Levels
+- ✅ Units
+- ✅ Lessons
+- ✅ Quiz System
+- ✅ XP System
+- ✅ Level Progression
+- ✅ Daily Goals
+- ✅ Achievements
+- ✅ Resume Learning
+- ✅ Progress Tracking
+
+---
+
+# 🔮 Upcoming Features
 
 - Subject Progress Tracking
 - Certificates
-- Leaderboard
+- Leaderboards
 - AI Mentor
-- Advanced Analytics
-- Admin Dashboard
-- Teacher Dashboard
 - Notifications
+- Teacher Dashboard
+- Admin Analytics
+- Discussion System
 
 ---
 
-# Repository
+# 👨‍💻 Author
 
-https://github.com/ibrahim-wq/IbrSkills
+**Ibrahim**
+
+GitHub:
+
+https://github.com/ibrahim-wq
 
 ---
 
-Created by:
+# ⭐ Repository
 
-Ibrahim
+If you like this project, don't forget to star the repository.

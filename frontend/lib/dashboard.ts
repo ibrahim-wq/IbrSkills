@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getUserProgress } from "@/lib/progress";
 import { getResumeLesson } from "@/lib/resume-learning";
 import { getUserStreak } from "@/lib/streak";
+import { getSubjectProgress } from "@/lib/subject-progress";
 
 export async function getStudentDashboard(userId: string) {
   const user = await prisma.user.findUnique({
@@ -28,6 +29,7 @@ export async function getStudentDashboard(userId: string) {
     streak,
     resumeLesson,
     subjectCount,
+    subjectProgress,
   ] = await Promise.all([
     getUserProgress(userId),
     getUserStreak(userId),
@@ -38,6 +40,8 @@ export async function getStudentDashboard(userId: string) {
         isPublished: true,
       },
     }),
+
+    getSubjectProgress(userId),
   ]);
 
   return {
@@ -47,5 +51,6 @@ export async function getStudentDashboard(userId: string) {
     streak,
     resumeLesson,
     subjectCount,
+    subjectProgress,
   };
 }
