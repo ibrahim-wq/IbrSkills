@@ -1,26 +1,372 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* =========================================================
+   IbrSkills V1 — MASTER DESIGN SYSTEM
+   ========================================================= */
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* =======================================================
+     BRAND — IbrSkills Forest
+     ======================================================= */
+
+  --ibr-forest-950: #061108;
+  --ibr-forest-900: #08170a;
+  --ibr-forest-850: #0b1f0d;
+  --ibr-forest-800: #102811;
+  --ibr-forest-700: #163617;
+  --ibr-forest-600: #1d4821;
+
+  /* =======================================================
+     BRAND ACCENTS
+     ======================================================= */
+
+  --ibr-lime-500: #9dff00;
+  --ibr-lime-400: #b4ff3b;
+  --ibr-lime-300: #c9ff70;
+  --ibr-lime-200: #dcff9c;
+
+  --ibr-emerald-500: #19c37d;
+  --ibr-emerald-400: #34d399;
+
+  --ibr-cyan-500: #22d3ee;
+  --ibr-cyan-400: #67e8f9;
+
+  /* =======================================================
+     SUBJECT IDENTITY
+     ======================================================= */
+
+  --ibr-math: #3b82f6;
+  --ibr-math-soft: #eff6ff;
+
+  --ibr-physics: #a855f7;
+  --ibr-physics-soft: #faf5ff;
+
+  --ibr-ai: #10b981;
+  --ibr-ai-soft: #ecfdf5;
+
+  /* =======================================================
+     NEUTRALS
+     ======================================================= */
+
+  --ibr-white: #f8fafc;
+  --ibr-white-pure: #ffffff;
+
+  --ibr-gray-50: #f8fafc;
+  --ibr-gray-100: #f1f5f9;
+  --ibr-gray-200: #e2e8f0;
+  --ibr-gray-300: #cbd5e1;
+  --ibr-gray-400: #94a3b8;
+  --ibr-gray-500: #64748b;
+  --ibr-gray-600: #475569;
+  --ibr-gray-700: #334155;
+  --ibr-gray-800: #1e293b;
+  --ibr-gray-900: #0f172a;
+
+  /* =======================================================
+     SEMANTIC
+     ======================================================= */
+
+  --ibr-success: #22c55e;
+  --ibr-warning: #f59e0b;
+  --ibr-danger: #ef4444;
+
+  /* =======================================================
+     APPLICATION
+     ======================================================= */
+
+  --background: #f4f7f5;
+  --foreground: #102015;
+
+  --surface: #ffffff;
+  --surface-soft: #f8faf9;
+  --surface-muted: #eef3ef;
+
+  --border: #dce6df;
+  --border-strong: #c8d7cc;
+
+  --muted: #64756a;
+
+  --primary: var(--ibr-forest-800);
+  --primary-soft: #e7f0e9;
+
+  --accent: var(--ibr-lime-500);
+  --accent-soft: #efffd2;
+
+  /* =======================================================
+     RADIUS
+     ======================================================= */
+
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-2xl: 36px;
+
+  /* =======================================================
+     SHADOWS
+     ======================================================= */
+
+  --shadow-soft:
+    0 8px 30px rgba(6, 17, 8, 0.06);
+
+  --shadow-card:
+    0 12px 40px rgba(6, 17, 8, 0.08);
+
+  --shadow-elevated:
+    0 20px 60px rgba(6, 17, 8, 0.12);
+
+  --shadow-glow:
+    0 0 35px rgba(157, 255, 0, 0.14);
+
+  /* =======================================================
+     MOTION
+     ======================================================= */
+
+  --motion-fast: 160ms;
+  --motion-normal: 240ms;
+  --motion-slow: 420ms;
 }
 
-:root {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+/* =========================================================
+   DARK THEME
+   ========================================================= */
+
+html.dark {
+  --background: var(--ibr-forest-950);
+  --foreground: var(--ibr-white);
+
+  --surface: var(--ibr-forest-900);
+  --surface-soft: var(--ibr-forest-850);
+  --surface-muted: var(--ibr-forest-800);
+
+  --border: rgba(157, 255, 0, 0.14);
+  --border-strong: rgba(157, 255, 0, 0.24);
+
+  --muted: var(--ibr-gray-400);
+
+  --primary: var(--ibr-lime-500);
+  --primary-soft: rgba(157, 255, 0, 0.08);
+
+  --accent: var(--ibr-lime-500);
+  --accent-soft: rgba(157, 255, 0, 0.10);
+
+  --shadow-soft:
+    0 10px 35px rgba(0, 0, 0, 0.24);
+
+  --shadow-card:
+    0 18px 55px rgba(0, 0, 0, 0.32);
+
+  --shadow-elevated:
+    0 25px 80px rgba(0, 0, 0, 0.42);
+
+  --shadow-glow:
+    0 0 45px rgba(157, 255, 0, 0.16);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* =========================================================
+   BASE
+   ========================================================= */
+
+html {
+  color-scheme: light;
+  scroll-behavior: smooth;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
 }
 
 body {
-  background: var(--background);
+  background:
+    radial-gradient(circle at 12% 0%,
+      rgba(157, 255, 0, 0.045),
+      transparent 28%),
+    radial-gradient(circle at 90% 20%,
+      rgba(34, 211, 238, 0.025),
+      transparent 24%),
+    var(--background);
+
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+
+  font-family:
+    Arial,
+    Helvetica,
+    sans-serif;
+
+  transition:
+    background-color 300ms ease,
+    color 300ms ease;
+}
+
+/* =========================================================
+   SELECTION
+   ========================================================= */
+
+::selection {
+  background: var(--ibr-lime-500);
+  color: var(--ibr-forest-950);
+}
+
+/* =========================================================
+   SCROLLBAR
+   ========================================================= */
+
+::-webkit-scrollbar {
+  width: 9px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--background);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ibr-lime-500);
+}
+
+/* =========================================================
+   IbrSkills SURFACES
+   ========================================================= */
+
+.ibr-surface {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-soft);
+}
+
+.ibr-surface-soft {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+}
+
+.ibr-surface-muted {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+}
+
+.ibr-dark-surface {
+  background:
+    radial-gradient(circle at 80% 0%,
+      rgba(157, 255, 0, 0.07),
+      transparent 30%),
+    var(--ibr-forest-900);
+
+  border: 1px solid rgba(157, 255, 0, 0.14);
+  color: var(--ibr-white);
+}
+
+.ibr-glow {
+  box-shadow:
+    var(--shadow-card),
+    var(--shadow-glow);
+}
+
+/* =========================================================
+   PREMIUM BRAND GRADIENT
+   ========================================================= */
+
+.ibr-brand-gradient {
+  background:
+    linear-gradient(135deg,
+      var(--ibr-forest-950) 0%,
+      var(--ibr-forest-800) 58%,
+      var(--ibr-forest-700) 100%);
+}
+
+.ibr-accent-gradient {
+  background:
+    linear-gradient(135deg,
+      var(--ibr-lime-500),
+      var(--ibr-emerald-500));
+}
+
+/* =========================================================
+   BRAND GLOW
+   ========================================================= */
+
+.ibr-brand-glow {
+  box-shadow:
+    0 0 0 1px rgba(157, 255, 0, 0.08),
+    0 20px 60px rgba(6, 17, 8, 0.16),
+    0 0 45px rgba(157, 255, 0, 0.10);
+}
+
+/* =========================================================
+   INTERACTION
+   ========================================================= */
+
+.ibr-interactive {
+  transition:
+    transform var(--motion-normal) ease,
+    border-color var(--motion-normal) ease,
+    box-shadow var(--motion-normal) ease,
+    background-color var(--motion-normal) ease;
+}
+
+.ibr-interactive:hover {
+  transform: translateY(-4px);
+}
+
+.ibr-interactive:active {
+  transform: translateY(-1px);
+}
+
+/* =========================================================
+   FOCUS
+   ========================================================= */
+
+:focus-visible {
+  outline: 2px solid var(--ibr-lime-500);
+  outline-offset: 3px;
+}
+
+/* =========================================================
+   RTL
+   ========================================================= */
+
+[dir="rtl"] {
+  direction: rtl;
+}
+
+[dir="rtl"] .text-left {
+  text-align: right;
+}
+
+[dir="rtl"] .text-right {
+  text-align: left;
+}
+
+/* =========================================================
+   REDUCED MOTION
+   ========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

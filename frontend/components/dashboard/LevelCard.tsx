@@ -1,3 +1,7 @@
+﻿"use client";
+
+import { useLanguage } from "@/app/LanguageProvider";
+
 type LevelCardProps = {
   level: number;
   totalXP: number;
@@ -13,57 +17,133 @@ export default function LevelCard({
   xpNeededForNextLevel,
   progressToNextLevel,
 }: LevelCardProps) {
+  const { language } = useLanguage();
+
+  const isUrdu = language === "ur";
+
+  const safeProgress = Math.max(
+    0,
+    Math.min(progressToNextLevel, 100)
+  );
+
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="flex items-center justify-between">
+    <div
+      className="
+        rounded-2xl
+        border
+        border-slate-200
+        bg-white
+        p-5
+        shadow-sm
+        dark:border-slate-800
+        dark:bg-slate-900
+      "
+    >
+      {/* LEVEL HEADER */}
+
+      <div
+        className="
+          flex
+          items-center
+          justify-between
+          gap-4
+        "
+      >
         <div>
-          <p className="text-sm text-slate-500">
-            Current Level
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
+            {isUrdu ? "موجودہ سطح" : "Current Level"}
           </p>
 
-          <h2 className="mt-2 text-4xl font-bold text-slate-900">
-            {level}
-          </h2>
+          <p className="mt-1 text-3xl font-bold text-slate-900 dark:text-white">
+            {isUrdu
+              ? `سطح ${level}`
+              : `Level ${level}`}
+          </p>
         </div>
 
-        <div className="text-5xl">
-          🏆
+        <div
+          className="
+            flex
+            h-12
+            w-12
+            items-center
+            justify-center
+            rounded-xl
+            bg-lime-100
+            text-lg
+            font-bold
+            text-lime-700
+            dark:bg-lime-400/10
+            dark:text-lime-400
+          "
+        >
+          {level}
         </div>
       </div>
 
-      <div className="mt-6">
-        <div className="mb-2 flex justify-between text-sm text-slate-600">
-          <span>
-            XP Progress
+      {/* TOTAL XP */}
+
+      <div className="mt-5">
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-slate-500 dark:text-slate-400">
+            {isUrdu ? "کل XP" : "Total XP"}
           </span>
 
-          <span>
-            {progressToNextLevel}%
+          <span className="font-semibold text-slate-900 dark:text-white">
+            {totalXP} XP
+          </span>
+        </div>
+      </div>
+
+      {/* NEXT LEVEL PROGRESS */}
+
+      <div className="mt-5">
+        <div className="mb-2 flex items-center justify-between text-sm">
+          <span className="text-slate-500 dark:text-slate-400">
+            {isUrdu
+              ? "اگلی سطح کی پیش رفت"
+              : "Progress to Next Level"}
+          </span>
+
+          <span className="font-semibold text-slate-900 dark:text-white">
+            {safeProgress}%
           </span>
         </div>
 
-        <div className="h-3 overflow-hidden rounded-full bg-slate-200">
+        <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
           <div
-            className="h-full rounded-full bg-blue-600 transition-all duration-500"
+            className="
+              h-full
+              rounded-full
+              bg-lime-500
+              transition-all
+              duration-500
+              ease-out
+            "
             style={{
-              width: `${progressToNextLevel}%`,
+              width: `${safeProgress}%`,
             }}
           />
         </div>
       </div>
 
-      <div className="mt-5 space-y-2 text-sm text-slate-600">
-        <p>
-          Total XP: <strong>{totalXP}</strong>
-        </p>
+      {/* XP DETAILS */}
 
-        <p>
-          Current Level XP:{" "}
-          <strong>
-            {xpIntoCurrentLevel} / {xpNeededForNextLevel}
-          </strong>
-        </p>
+      <div className="mt-4 flex items-center justify-between text-xs">
+        <span className="text-slate-500 dark:text-slate-400">
+          {xpIntoCurrentLevel} XP
+        </span>
+
+        <span className="text-slate-500 dark:text-slate-400">
+          {xpNeededForNextLevel} XP
+        </span>
       </div>
+
+      <p className="mt-3 text-xs text-slate-400 dark:text-slate-500">
+        {isUrdu
+          ? "اگلی سطح تک پہنچنے کے لیے سیکھتے رہیں۔"
+          : "Keep learning to reach the next level."}
+      </p>
     </div>
   );
 }

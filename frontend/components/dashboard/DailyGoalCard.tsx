@@ -1,3 +1,6 @@
+﻿"use client";
+
+import { useLanguage } from "@/app/LanguageProvider";
 import Card from "@/components/ui/Card";
 import ProgressBar from "@/components/ui/ProgressBar";
 
@@ -16,56 +19,98 @@ export default function DailyGoalCard({
   earnedXP,
   completed,
 }: Props) {
+  const { language } = useLanguage();
+
+  const isUrdu = language === "ur";
+
   const lessonProgress =
     targetLessons === 0
       ? 0
-      : (completedLessons / targetLessons) * 100;
+      : Math.min(
+          100,
+          Math.max(
+            0,
+            (completedLessons /
+              targetLessons) *
+              100
+          )
+        );
 
   const xpProgress =
     targetXP === 0
       ? 0
-      : (earnedXP / targetXP) * 100;
+      : Math.min(
+          100,
+          Math.max(
+            0,
+            (earnedXP / targetXP) * 100
+          )
+        );
 
   return (
     <Card>
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">
-          Today&apos;s Goal
-        </h2>
+      <section
+        dir={isUrdu ? "rtl" : "ltr"}
+      >
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="text-2xl font-bold text-slate-900">
+            {isUrdu
+              ? "آج کا ہدف"
+              : "Today's Goal"}
+          </h2>
 
-        <span
-          className={`font-semibold ${completed
-            ? "text-green-600"
-            : "text-orange-500"
+          <span
+            className={`font-semibold ${
+              completed
+                ? "text-green-600"
+                : "text-orange-500"
             }`}
-        >
-          {completed ? "Completed ✅" : "In Progress"}
-        </span>
-      </div>
-
-      <div className="mt-6 space-y-6">
-        <div>
-          <div className="flex justify-between text-sm mb-2">
-            <span>Lessons</span>
-            <span>
-              {completedLessons} / {targetLessons}
-            </span>
-          </div>
-
-          <ProgressBar value={lessonProgress} />
+          >
+            {completed
+              ? isUrdu
+                ? "مکمل ✓"
+                : "Completed ✓"
+              : isUrdu
+                ? "جاری ہے"
+                : "In Progress"}
+          </span>
         </div>
 
-        <div>
-          <div className="flex justify-between text-sm mb-2">
-            <span>XP</span>
-            <span>
-              {earnedXP} / {targetXP}
-            </span>
+        <div className="mt-6 space-y-6">
+          <div>
+            <div className="mb-2 flex justify-between text-sm">
+              <span>
+                {isUrdu
+                  ? "اسباق"
+                  : "Lessons"}
+              </span>
+
+              <span>
+                {completedLessons} /{" "}
+                {targetLessons}
+              </span>
+            </div>
+
+            <ProgressBar
+              value={lessonProgress}
+            />
           </div>
 
-          <ProgressBar value={xpProgress} />
+          <div>
+            <div className="mb-2 flex justify-between text-sm">
+              <span>XP</span>
+
+              <span>
+                {earnedXP} / {targetXP}
+              </span>
+            </div>
+
+            <ProgressBar
+              value={xpProgress}
+            />
+          </div>
         </div>
-      </div>
+      </section>
     </Card>
   );
 }

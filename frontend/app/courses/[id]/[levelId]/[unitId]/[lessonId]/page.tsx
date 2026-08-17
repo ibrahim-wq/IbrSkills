@@ -1,12 +1,15 @@
 import LessonBreadcrumb from "@/app/components/lesson/LessonBreadcrumb";
+import LessonCompleteButton from "@/app/components/lesson/LessonCompleteButton";
+import LessonNavigation from "@/app/components/lesson/LessonNavigation";
 import LessonProgress from "@/app/components/lesson/LessonProgress";
 import LessonRenderer from "@/app/components/lesson/LessonRenderer";
-import LessonNavigation from "@/app/components/lesson/LessonNavigation";
 
 import { getLessonContent } from "@/services/content.service";
+
 import {
-  getPreviousLesson,
   getNextLesson,
+  getPreviousLesson,
+  getUnitLessons,
 } from "@/services/navigation.service";
 
 interface PageProps {
@@ -28,20 +31,75 @@ export default async function LessonPage({
     lessonId,
   } = await params;
 
-  const blocks = getLessonContent(lessonId);
+  /* =========================================================
+     LOAD LESSON CONTENT
+     ========================================================= */
+
+  const blocks = await getLessonContent(
+    lessonId
+  );
+
+  /* =========================================================
+     LESSON TITLE
+     ========================================================= */
 
   const lessonTitle =
-    blocks[0]?.title.en ?? "Lesson";
+    blocks[0]?.titleEn ?? "Lesson";
+
+  /* =========================================================
+     LOAD ALL LESSONS IN CURRENT UNIT
+     ========================================================= */
+
+  const lessons = await getUnitLessons(
+    unitId
+  );
+
+  /* =========================================================
+     FIND CURRENT LESSON POSITION
+     ========================================================= */
+
+  const currentIndex = lessons.findIndex(
+    (lesson) =>
+      lesson.slug === lessonId
+  );
+
+  const currentLessonNumber =
+    currentIndex >= 0
+      ? currentIndex + 1
+      : 1;
+
+  const totalLessons =
+    lessons.length > 0
+      ? lessons.length
+      : 1;
+
+  /* =========================================================
+     LESSON NAVIGATION
+     ========================================================= */
 
   const previousLesson =
-    getPreviousLesson(lessonId);
+    await getPreviousLesson(
+      lessonId,
+      unitId
+    );
 
   const nextLesson =
-    getNextLesson(lessonId);
+    await getNextLesson(
+      lessonId,
+      unitId
+    );
+
+  /* =========================================================
+     PAGE
+     ========================================================= */
 
   return (
     <main className="min-h-screen bg-[#0d1f0a] py-20">
       <div className="mx-auto max-w-5xl px-6">
+
+        {/* ===================================================
+            BREADCRUMB
+            =================================================== */}
 
         <LessonBreadcrumb
           subjectId={id}
@@ -50,24 +108,45 @@ export default async function LessonPage({
           lessonTitle={lessonTitle}
         />
 
+        {/* ===================================================
+            LESSON PROGRESS
+            =================================================== */}
+
         <LessonProgress
-          current={1}
-          total={10}
+          current={currentLessonNumber}
+          total={totalLessons}
         />
+
+        {/* ===================================================
+            LESSON CONTENT
+            =================================================== */}
 
         <LessonRenderer
           blocks={blocks}
         />
 
+        {/* ===================================================
+            COMPLETE LESSON
+            =================================================== */}
+
+        <LessonCompleteButton
+          lessonSlug={lessonId}
+          unitSlug={unitId}
+        />
+
+        {/* ===================================================
+            PREVIOUS / NEXT LESSON
+            =================================================== */}
+
         <LessonNavigation
           previousHref={
             previousLesson
-              ? `/courses/${id}/${levelId}/${unitId}/${previousLesson.id}`
+              ? `/courses/${id}/${levelId}/${unitId}/${previousLesson.slug}`
               : undefined
           }
           nextHref={
             nextLesson
-              ? `/courses/${id}/${levelId}/${unitId}/${nextLesson.id}`
+              ? `/courses/${id}/${levelId}/${unitId}/${nextLesson.slug}`
               : undefined
           }
         />

@@ -1,55 +1,113 @@
 import { prisma } from "@/lib/prisma";
 
 export async function getResumeLesson(userId: string) {
-  const progress = await prisma.userProgress.findFirst({
-    where: {
-      userId,
-    },
-    orderBy: {
-      lastOpenedAt: "desc",
-    },
-    include: {
-      lesson: {
-        include: {
-          unit: {
-            include: {
-              lessons: {
-                where: {
-                  isPublished: true,
-                },
-                orderBy: {
-                  order: "asc",
-                },
+  /*
+   * =========================================================
+   * 1. FIND THE MOST RECENTLY OPENED INCOMPLETE LESSON
+   * =========================================================
+   *
+   * If the student is currently in the middle of a lesson,
+   * resume that lesson first.
+   */
+
+  const latestIncompleteProgress =
+    await prisma.userProgress.findFirst({
+      where: {
+        userId,
+
+        completed: false,
+
+        lesson: {
+          isPublished: true,
+        },
+      },
+
+      orderBy: [
+        {
+          lastOpenedAt: "desc",
+        },
+        {
+          updatedAt: "desc",
+        },
+      ],
+
+      include: {
+        lesson: {
+          include: {
+            unit: {
+              include: {
+                level: true,
               },
             },
           },
         },
       },
-    },
-  });
+    });
 
-  if (!progress) {
-    return null;
+  if (latestIncompleteProgress) {
+    return latestIncompleteProgress.lesson;
   }
 
-  // If lesson is not completed, resume it.
-  if (!progress.completed) {
-    return progress.lesson;
-  }
+  /*
+   * =========================================================
+   * 2. FIND THE FIRST INCOMPLETE PUBLISHED LESSON
+   * =========================================================
+   *
+   * This handles:
+   *
+   * - New students
+   * - Students who completed lessons out of order
+   * - Students whose most recent lesson is already completed
+   */
 
-  // Otherwise, find the next lesson.
-  const lessons = progress.lesson.unit.lessons;
+  const firstIncompleteLesson =
+    await prisma.lesson.findFirst({
+      where: {
+        isPublished: true,
 
-  const currentIndex = lessons.findIndex(
-    (lesson) => lesson.id === progress.lesson.id
-  );
+        progress: {
+          none: {
+            userId,
+            completed: true,
+          },
+        },
+      },
 
-  const nextLesson = lessons[currentIndex + 1];
+      orderBy: [
+        {
+          unit: {
+            level: {
+              order: "asc",
+            },
+          },
+        },
+        {
+          unit: {
+            order: "asc",
+          },
+        },
+        {
+          order: "asc",
+        },
+      ],
 
-  if (nextLesson) {
-    return nextLesson;
-  }
+      include: {
+        unit: {
+          include: {
+            level: true,
+          },
+        },
+      },
+    });
 
-  // No next lesson (course finished).
-  return progress.lesson;
+  /*
+   * =========================================================
+   * 3. ALL AVAILABLE LESSONS ARE COMPLETE
+   * =========================================================
+   *
+   * Returning null allows the dashboard to show its
+   * "Course Complete / Explore More" state.
+   */
+
+  return firstIncompleteLesson;
 }

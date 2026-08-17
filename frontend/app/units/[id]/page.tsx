@@ -1,5 +1,7 @@
-import Link from "next/link";
+﻿import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+
+import UnitContent from "./UnitContent";
 
 type Props = {
   params: Promise<{
@@ -7,37 +9,120 @@ type Props = {
   }>;
 };
 
+type LessonProgress = {
+  completed: boolean;
+  percentage: number;
+  lastOpenedAt: string | null;
+};
+
 type Lesson = {
   id: string;
   slug: string;
+  order: number;
   titleEn: string;
   titleUr: string;
-  descriptionEn: string;
+  descriptionEn: string | null;
+  descriptionUr: string | null;
   estimatedMinutes: number;
+  isPublished: boolean;
+  xpReward: number;
+
+  progress: LessonProgress;
+  unlocked: boolean;
+  current: boolean;
 };
 
 type UnitData = {
   id: string;
+  slug: string;
+  order: number;
   titleEn: string;
   titleUr: string;
+  descriptionEn: string | null;
+  descriptionUr: string | null;
+
+  level: {
+    id: string;
+    slug: string;
+    titleEn: string;
+    titleUr: string;
+
+    subject: {
+      id: string;
+      slug: string;
+      nameEn: string;
+      nameUr: string;
+      icon: string | null;
+      color: string | null;
+    };
+  };
+
   lessons: Lesson[];
+
+  progress: {
+    completedLessons: number;
+    totalLessons: number;
+    percentage: number;
+  };
+
+  currentLesson: {
+    id: string;
+    slug: string;
+    titleEn: string;
+    titleUr: string;
+  } | null;
+
+  authenticated: boolean;
 };
 
-async function getUnit(id: string): Promise<UnitData | null> {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+async function getUnit(
+  id: string
+): Promise<UnitData | null> {
+  try {
+    const baseUrl =
+      process.env.NEXT_PUBLIC_APP_URL ||
+      "http://localhost:3000";
 
-  const response = await fetch(`${baseUrl}/api/units/${id}`, {
-    cache: "no-store",
-  });
+    const requestHeaders = await headers();
 
-  if (!response.ok) {
+    const cookie =
+      requestHeaders.get("cookie");
+
+    const response = await fetch(
+      `${baseUrl}/api/units/${id}`,
+      {
+        cache: "no-store",
+
+        headers: cookie
+          ? {
+            cookie,
+          }
+          : undefined,
+      }
+    );
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const result = await response.json();
+
+    if (
+      !result?.success ||
+      !result?.data
+    ) {
+      return null;
+    }
+
+    return result.data as UnitData;
+  } catch (error) {
+    console.error(
+      "Unit page fetch error:",
+      error
+    );
+
     return null;
   }
-
-  const result = await response.json();
-
-  return result.data;
 }
 
 export default async function UnitPage({
@@ -51,57 +136,5 @@ export default async function UnitPage({
     notFound();
   }
 
-  return (
-    <main className="max-w-6xl mx-auto p-8">
-      <section className="mb-10">
-        <h1 className="text-4xl font-bold">
-          {unit.titleEn}
-        </h1>
-
-        <h2 className="text-2xl mt-2">
-          {unit.titleUr}
-        </h2>
-      </section>
-
-      <div className="space-y-5">
-        {unit.lessons.map((lesson) => (
-          <div
-            key={lesson.id}
-            className="border rounded-xl p-6 flex items-center justify-between"
-          >
-            <div>
-              <h3 className="text-xl font-semibold">
-                {lesson.titleEn}
-              </h3>
-
-              <p className="text-slate-500">
-                {lesson.titleUr}
-              </p>
-
-              <p className="mt-2 text-sm text-slate-400">
-                {lesson.descriptionEn}
-              </p>
-
-              <p className="mt-2 text-sm">
-                ⏱ {lesson.estimatedMinutes} min
-              </p>
-            </div>
-
-            <Link
-              href={`/lessons/${lesson.id}`}
-              className="rounded-lg bg-blue-600 px-5 py-2 text-white hover:bg-blue-700"
-            >
-              Open Lesson
-            </Link>
-          </div>
-        ))}
-
-        {unit.lessons.length === 0 && (
-          <div className="rounded-xl border border-dashed p-8 text-center">
-            No lessons found.
-          </div>
-        )}
-      </div>
-    </main>
-  );
+  return <UnitContent unit={unit} />;
 }

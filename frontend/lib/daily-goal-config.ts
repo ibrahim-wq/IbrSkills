@@ -1,0 +1,2 @@
+export const DAILY_GOAL_TARGET_LESSONS = 3;
+export const DAILY_GOAL_TARGET_XP = 200;

@@ -1,3 +1,3 @@
-export default function TheoryBlock() {
-  return <div>Theory Block</div>;
-}
+import BaseBlock from "./BaseBlock";
+
+export default BaseBlock;

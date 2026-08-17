@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+﻿import { ReactNode } from "react";
 
 import StatsCard from "./StatsCard";
 
@@ -7,6 +7,7 @@ type Props = {
   lessonCount: number;
   totalXP: number;
   streak: number;
+
   icons: {
     subject: ReactNode;
     lesson: ReactNode;
@@ -23,7 +24,7 @@ export default function StudentStats({
   icons,
 }: Props) {
   return (
-    <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+    <section className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
       <StatsCard
         title="Subjects"
         value={subjectCount}
@@ -38,13 +39,13 @@ export default function StudentStats({
 
       <StatsCard
         title="XP Points"
-        value={totalXP}
+        value={totalXP.toLocaleString()}
         icon={icons.xp}
       />
 
       <StatsCard
         title="Learning Streak"
-        value={`${streak} Day${streak === 1 ? "" : "s"}`}
+        value={`${streak} ${streak === 1 ? "Day" : "Days"}`}
         icon={icons.streak}
       />
     </section>

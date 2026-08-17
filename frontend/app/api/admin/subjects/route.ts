@@ -35,7 +35,10 @@ export async function GET() {
 
     return NextResponse.json(subjects);
   } catch (error) {
-    console.error(error);
+    console.error(
+      "GET /api/admin/subjects error:",
+      error
+    );
 
     return NextResponse.json(
       {
@@ -79,7 +82,11 @@ export async function POST(request: Request) {
         descriptionUr: body.descriptionUr,
         color: body.color,
         icon: body.icon,
-        isPublished: false,
+
+        isPublished:
+          typeof body.isPublished === "boolean"
+            ? body.isPublished
+            : false,
       },
     });
 
@@ -87,7 +94,10 @@ export async function POST(request: Request) {
       status: 201,
     });
   } catch (error) {
-    console.error(error);
+    console.error(
+      "POST /api/admin/subjects error:",
+      error
+    );
 
     return NextResponse.json(
       {

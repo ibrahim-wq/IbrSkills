@@ -1,5 +1,7 @@
+"use client";
+
+import { useLanguage } from "@/app/LanguageProvider";
 import type { LessonContentBlock } from "@/types/contentBlock";
-import { currentLanguage } from "@/lib/language";
 
 interface DefinitionBlockProps {
   block: LessonContentBlock;
@@ -8,14 +10,20 @@ interface DefinitionBlockProps {
 export default function DefinitionBlock({
   block,
 }: DefinitionBlockProps) {
-  return (
-    <section className="rounded-2xl border border-blue-500/20 bg-blue-500/10 p-6">
-      <h2 className="text-3xl font-bold text-blue-300">
-        {block.title[currentLanguage]}
-      </h2>
+  const { language } = useLanguage();
 
-      <p className="mt-4 text-gray-300">
-        {block.content[currentLanguage]}
+  return (
+    <section className="rounded-2xl border border-blue-200 bg-blue-50 p-6 shadow-sm">
+      <p className="text-sm font-semibold uppercase tracking-wide text-blue-600">
+        Definition
+      </p>
+
+      <h3 className="mt-2 text-2xl font-bold text-blue-950">
+        {block.title[language]}
+      </h3>
+
+      <p className="mt-4 whitespace-pre-wrap text-base leading-8 text-slate-700">
+        {block.content[language]}
       </p>
     </section>
   );

@@ -1,22 +1,79 @@
-import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+
+import { auth } from "@/auth";
+import { canAccessLesson } from "@/lib/lesson-access";
+import { prisma } from "@/lib/prisma";
 
 type SubmittedAnswer = {
   questionId: string;
-  optionId: string;
+  optionId?: string | null;
 };
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
+    /* =========================================================
+       1. AUTHENTICATION
+       ========================================================= */
 
-    const { quizId, answers } = body;
+    const session = await auth();
 
-    if (!quizId || !answers) {
+    if (!session?.user?.email) {
       return NextResponse.json(
         {
           success: false,
-          error: "Invalid data",
+          error: "Unauthorized",
+        },
+        {
+          status: 401,
+        }
+      );
+    }
+
+    /* =========================================================
+       2. RESOLVE USER
+       ========================================================= */
+
+    const user = await prisma.user.findUnique({
+      where: {
+        email: session.user.email,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!user) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "User not found.",
+        },
+        {
+          status: 404,
+        }
+      );
+    }
+
+    /* =========================================================
+       3. READ REQUEST BODY
+       ========================================================= */
+
+    const body = await request.json();
+
+    const quizId =
+      typeof body?.quizId === "string"
+        ? body.quizId.trim()
+        : "";
+
+    const answers = Array.isArray(body?.answers)
+      ? (body.answers as SubmittedAnswer[])
+      : null;
+
+    if (!quizId) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Quiz ID is required.",
         },
         {
           status: 400,
@@ -24,14 +81,53 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!answers) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Answers must be an array.",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    /* =========================================================
+       4. LOAD QUIZ
+       ========================================================= */
+
     const quiz = await prisma.quiz.findUnique({
       where: {
         id: quizId,
       },
-      include: {
+      select: {
+        id: true,
+        lessonId: true,
+        passingMarks: true,
+
         questions: {
-          include: {
-            options: true,
+          orderBy: {
+            order: "asc",
+          },
+
+          select: {
+            id: true,
+            type: true,
+            questionEn: true,
+            questionUr: true,
+            explanationEn: true,
+            explanationUr: true,
+            order: true,
+
+            options: {
+              select: {
+                id: true,
+                optionEn: true,
+                optionUr: true,
+                isCorrect: true,
+              },
+            },
           },
         },
       },
@@ -41,7 +137,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: "Quiz not found",
+          error: "Quiz not found.",
         },
         {
           status: 404,
@@ -49,44 +145,305 @@ export async function POST(request: Request) {
       );
     }
 
-    let correctAnswers = 0;
+    /* =========================================================
+       5. CHECK LESSON ACCESS
+       ========================================================= */
 
-    quiz.questions.forEach((question) => {
-      const userAnswer = (answers as SubmittedAnswer[]).find(
-        (answer) => answer.questionId === question.id
-      );
-
-      const correctOption = question.options.find(
-        (option) => option.isCorrect
-      );
-
-      if (userAnswer?.optionId === correctOption?.id) {
-        correctAnswers++;
-      }
-    });
-
-    const totalQuestions = quiz.questions.length;
-
-    const score = Math.round(
-      (correctAnswers / totalQuestions) * 100
+    const hasAccess = await canAccessLesson(
+      user.id,
+      quiz.lessonId
     );
 
-    const passed = score >= quiz.passingMarks;
+    if (!hasAccess) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "You do not have access to this lesson.",
+        },
+        {
+          status: 403,
+        }
+      );
+    }
 
-    return NextResponse.json({
-      success: true,
-      data: {
-        correctAnswers,
-        totalQuestions,
-        score,
-        passed,
+    /* =========================================================
+       6. VALIDATE ANSWER FORMAT
+       ========================================================= */
+
+    const seenQuestionIds = new Set<string>();
+
+    for (const answer of answers) {
+      if (
+        !answer ||
+        typeof answer.questionId !== "string"
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Invalid answer data.",
+          },
+          {
+            status: 400,
+          }
+        );
+      }
+
+      if (seenQuestionIds.has(answer.questionId)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Duplicate answer for the same question.",
+          },
+          {
+            status: 400,
+          }
+        );
+      }
+
+      seenQuestionIds.add(answer.questionId);
+    }
+
+    /* =========================================================
+       7. VALIDATE QUESTION IDS
+       ========================================================= */
+
+    const quizQuestionIds = new Set(
+      quiz.questions.map(
+        (question) => question.id
+      )
+    );
+
+    for (const answer of answers) {
+      if (!quizQuestionIds.has(answer.questionId)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Invalid question ID.",
+          },
+          {
+            status: 400,
+          }
+        );
+      }
+    }
+
+    /* =========================================================
+       8. PREPARE ANSWERS + CALCULATE SCORE
+       ========================================================= */
+
+    let correctAnswers = 0;
+
+    const attemptAnswers = quiz.questions.map(
+      (question) => {
+        const submittedAnswer = answers.find(
+          (answer) =>
+            answer.questionId === question.id
+        );
+
+        const selectedOptionId =
+          typeof submittedAnswer?.optionId === "string" &&
+            submittedAnswer.optionId.trim()
+            ? submittedAnswer.optionId.trim()
+            : null;
+
+        /* -------------------------------------------------------
+           Find selected option
+           ------------------------------------------------------- */
+
+        const selectedOption = selectedOptionId
+          ? question.options.find(
+            (option) =>
+              option.id === selectedOptionId
+          )
+          : undefined;
+
+        /* -------------------------------------------------------
+           If option belongs to another question
+           ------------------------------------------------------- */
+
+        if (
+          selectedOptionId &&
+          !selectedOption
+        ) {
+          throw new Error(
+            `Invalid option for question ${question.id}.`
+          );
+        }
+
+        /* -------------------------------------------------------
+           Find correct option
+           ------------------------------------------------------- */
+
+        const correctOption =
+          question.options.find(
+            (option) => option.isCorrect
+          );
+
+        const isCorrect =
+          Boolean(
+            selectedOption &&
+            correctOption &&
+            selectedOption.id ===
+            correctOption.id
+          );
+
+        if (isCorrect) {
+          correctAnswers++;
+        }
+
+        return {
+          attemptQuestionId: question.id,
+
+          questionEn:
+            question.questionEn,
+
+          questionUr:
+            question.questionUr,
+
+          selectedOptionId,
+
+          selectedOptionEn:
+            selectedOption?.optionEn ?? "",
+
+          selectedOptionUr:
+            selectedOption?.optionUr ?? "",
+
+          correctOptionEn:
+            correctOption?.optionEn ?? "",
+
+          correctOptionUr:
+            correctOption?.optionUr ?? "",
+
+          isCorrect,
+
+          explanationEn:
+            question.explanationEn,
+
+          explanationUr:
+            question.explanationUr,
+        };
+      }
+    );
+
+    /* =========================================================
+       9. CALCULATE RESULT
+       ========================================================= */
+
+    const totalQuestions =
+      quiz.questions.length;
+
+    const score =
+      totalQuestions > 0
+        ? Math.round(
+          (correctAnswers /
+            totalQuestions) *
+          100
+        )
+        : 0;
+
+    const passed =
+      score >= quiz.passingMarks;
+
+    /* =========================================================
+       10. SAVE ATTEMPT + ANSWERS
+       ========================================================= */
+
+    const attempt =
+      await prisma.$transaction(
+        async (tx) => {
+          const createdAttempt =
+            await tx.quizAttempt.create({
+              data: {
+                userId: user.id,
+                quizId: quiz.id,
+                correctAnswers,
+                totalQuestions,
+                score,
+                passed,
+              },
+            });
+
+          await tx.quizAttemptAnswer.createMany({
+            data: attemptAnswers.map(
+              (answer) => ({
+                attemptId:
+                  createdAttempt.id,
+
+                questionId:
+                  answer.attemptQuestionId,
+
+                selectedOptionId:
+                  answer.selectedOptionId,
+
+                questionEn:
+                  answer.questionEn,
+
+                questionUr:
+                  answer.questionUr,
+
+                selectedOptionEn:
+                  answer.selectedOptionEn,
+
+                selectedOptionUr:
+                  answer.selectedOptionUr,
+
+                correctOptionEn:
+                  answer.correctOptionEn,
+
+                correctOptionUr:
+                  answer.correctOptionUr,
+
+                isCorrect:
+                  answer.isCorrect,
+
+                explanationEn:
+                  answer.explanationEn,
+
+                explanationUr:
+                  answer.explanationUr,
+              })
+            ),
+          });
+
+          return createdAttempt;
+        }
+      );
+
+    /* =========================================================
+       11. RESPONSE
+       ========================================================= */
+
+    return NextResponse.json(
+      {
+        success: true,
+
+        data: {
+          attemptId: attempt.id,
+          correctAnswers,
+          totalQuestions,
+          score,
+          passed,
+          passingMarks:
+            quiz.passingMarks,
+        },
       },
-    });
+      {
+        status: 200,
+      }
+    );
   } catch (error) {
+    console.error(
+      "Quiz submit error:",
+      error
+    );
+
     return NextResponse.json(
       {
         success: false,
-        error: String(error),
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to submit quiz.",
       },
       {
         status: 500,

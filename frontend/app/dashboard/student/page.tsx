@@ -8,31 +8,82 @@ import {
 } from "lucide-react";
 
 import { auth } from "@/auth";
-import { getAchievements } from "@/lib/achievements";
-import { getTodayGoal } from "@/lib/dailyGoals";
-import { getStudentDashboard } from "@/lib/dashboard";
-
 import AchievementCard from "@/components/dashboard/AchievementCard";
 import DailyGoalCard from "@/components/dashboard/DailyGoalCard";
+import DashboardHeader from "@/components/dashboard/DashboardHeader";
 import LevelSection from "@/components/dashboard/LevelSection";
 import ProgressSection from "@/components/dashboard/ProgressSection";
 import ResumeSection from "@/components/dashboard/ResumeSection";
+import StreakRewardCard from "@/components/dashboard/StreakRewardCard";
 import StudentStats from "@/components/dashboard/StudentStats";
 import SubjectProgressCard from "@/components/dashboard/SubjectProgressCard";
 import AppLayout from "@/components/layout/AppLayout";
+import { getAchievements } from "@/lib/badge-system";
+import { getTodayGoal } from "@/lib/dailyGoals";
+import { getStudentDashboard } from "@/lib/dashboard";
+import { getStreakReward } from "@/lib/streak-rewards";
 
 type SessionUser = {
   id: string;
+  role: string;
+  name?: string | null;
+  email?: string | null;
 };
 
 export default async function StudentDashboard() {
+  /*
+   * =========================================================
+   * AUTHENTICATION
+   * =========================================================
+   */
+
   const session = await auth();
 
   if (!session?.user) {
     redirect("/login");
   }
 
-  const userId = (session.user as SessionUser).id;
+  /*
+   * =========================================================
+   * ROLE AUTHORIZATION
+   * =========================================================
+   *
+   * Only STUDENT users are allowed here.
+   *
+   * ADMIN   → /admin/dashboard
+   * TEACHER → /dashboard/teacher
+   * STUDENT → continue
+   *
+   * =========================================================
+   */
+
+  const sessionUser = session.user as SessionUser;
+
+  if (sessionUser.role !== "STUDENT") {
+    if (sessionUser.role === "ADMIN") {
+      redirect("/admin/dashboard");
+    }
+
+    if (sessionUser.role === "TEACHER") {
+      redirect("/dashboard/teacher");
+    }
+
+    redirect("/login");
+  }
+
+  /*
+   * =========================================================
+   * USER ID
+   * =========================================================
+   */
+
+  const userId = sessionUser.id;
+
+  /*
+   * =========================================================
+   * LOAD DASHBOARD DATA
+   * =========================================================
+   */
 
   const dashboard = await getStudentDashboard(userId);
 
@@ -50,28 +101,53 @@ export default async function StudentDashboard() {
     subjectCount,
   } = dashboard;
 
+  /*
+   * =========================================================
+   * ACHIEVEMENTS
+   * =========================================================
+   */
+
   const achievements = getAchievements(
-    progress.completedLessons
+    progress.completedLessons,
+    streak.streak
   );
 
+  /*
+   * =========================================================
+   * DAILY GOAL
+   * =========================================================
+   */
+
   const dailyGoal = await getTodayGoal(userId);
+
+  /*
+   * =========================================================
+   * STREAK REWARD
+   * =========================================================
+   */
+
+  const streakReward = getStreakReward(streak.streak);
+
+  /*
+   * =========================================================
+   * PAGE
+   * =========================================================
+   */
 
   return (
     <AppLayout>
       <div className="space-y-8">
-        <section>
-          <h1 className="text-4xl font-bold">
-            Student Dashboard
-          </h1>
+        {/* =====================================================
+            HEADER
+        ===================================================== */}
 
-          <p className="text-slate-500 mt-2">
-            Welcome back,
-            <span className="font-semibold">
-              {" "}
-              {session.user.name}
-            </span>
-          </p>
-        </section>
+        <DashboardHeader
+          name={sessionUser.name ?? user.name}
+        />
+
+        {/* =====================================================
+            STUDENT STATS
+        ===================================================== */}
 
         <StudentStats
           subjectCount={subjectCount}
@@ -86,22 +162,48 @@ export default async function StudentDashboard() {
           }}
         />
 
+        {/* =====================================================
+            LEVEL
+        ===================================================== */}
+
         <LevelSection
           level={levelStats.level}
           totalXP={user.totalXP}
-          xpIntoCurrentLevel={levelStats.xpIntoCurrentLevel}
-          xpNeededForNextLevel={levelStats.xpNeededForNextLevel}
-          progressToNextLevel={levelStats.progressToNextLevel}
+          xpIntoCurrentLevel={
+            levelStats.xpIntoCurrentLevel
+          }
+          xpNeededForNextLevel={
+            levelStats.xpNeededForNextLevel
+          }
+          progressToNextLevel={
+            levelStats.progressToNextLevel
+          }
         />
 
+        {/* =====================================================
+            ACHIEVEMENTS
+        ===================================================== */}
+
         {achievements.length > 0 && (
-          <AchievementCard
-            title={achievements[0].title}
-            description={achievements[0].description}
-            progress={achievements[0].progress}
-            completed={achievements[0].completed}
-          />
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {achievements.map((achievement) => (
+              <AchievementCard
+                key={achievement.id}
+                titleEn={achievement.titleEn}
+                titleUr={achievement.titleUr}
+                descriptionEn={achievement.descriptionEn}
+                descriptionUr={achievement.descriptionUr}
+                icon={achievement.icon}
+                progress={achievement.progress}
+                completed={achievement.completed}
+              />
+            ))}
+          </div>
         )}
+
+        {/* =====================================================
+            DAILY GOAL
+        ===================================================== */}
 
         {dailyGoal && (
           <DailyGoalCard
@@ -113,6 +215,10 @@ export default async function StudentDashboard() {
           />
         )}
 
+        {/* =====================================================
+            OVERALL PROGRESS
+        ===================================================== */}
+
         <ProgressSection
           percentage={progress.percentage}
           completedLessons={progress.completedLessons}
@@ -122,9 +228,34 @@ export default async function StudentDashboard() {
           lastLearningDate={streak.lastLearningDate}
         />
 
-        <ResumeSection lesson={resumeLesson} />
+        {/* =====================================================
+            SUBJECT PROGRESS
+        ===================================================== */}
 
-        <SubjectProgressCard subjects={subjectProgress} />
+        <SubjectProgressCard
+          subjects={subjectProgress}
+        />
+
+        {/* =====================================================
+            CONTINUE LEARNING
+        ===================================================== */}
+
+        <ResumeSection
+          lesson={resumeLesson}
+          completedLessons={progress.completedLessons}
+          totalLessons={progress.totalLessons}
+        />
+
+        {/* =====================================================
+            STREAK REWARD
+        ===================================================== */}
+
+        <StreakRewardCard
+          currentStreak={streakReward.currentStreak}
+          nextMilestone={streakReward.nextMilestone}
+          rewardXP={streakReward.rewardXP}
+          progress={streakReward.progress}
+        />
       </div>
     </AppLayout>
   );

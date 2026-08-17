@@ -1,5 +1,7 @@
+"use client";
+
+import { useLanguage } from "@/app/LanguageProvider";
 import type { LessonContentBlock } from "@/types/contentBlock";
-import { currentLanguage } from "@/lib/language";
 
 interface HeroBlockProps {
   block: LessonContentBlock;
@@ -8,14 +10,16 @@ interface HeroBlockProps {
 export default function HeroBlock({
   block,
 }: HeroBlockProps) {
-  return (
-    <section className="rounded-3xl bg-lime-500/10 border border-lime-500/20 p-8">
-      <h1 className="text-5xl font-bold text-lime-300">
-        {block.title[currentLanguage]}
-      </h1>
+  const { language } = useLanguage();
 
-      <p className="mt-6 text-xl text-gray-300">
-        {block.content[currentLanguage]}
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+      <h2 className="text-3xl font-bold text-slate-900">
+        {block.title[language]}
+      </h2>
+
+      <p className="mt-6 text-lg leading-8 text-slate-700">
+        {block.content[language]}
       </p>
     </section>
   );

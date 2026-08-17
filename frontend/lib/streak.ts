@@ -1,60 +1,184 @@
+﻿import { getPakistanDateKey } from "@/lib/date/pakistan";
 import { prisma } from "@/lib/prisma";
 
-function isSameDay(a: Date, b: Date) {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
+function addDays(
+  dateKey: string,
+  amount: number
+): string {
+  const [year, month, day] =
+    dateKey.split("-").map(Number);
+
+  const date = new Date(
+    Date.UTC(
+      year,
+      month - 1,
+      day
+    )
   );
-}
 
-function isYesterday(a: Date, b: Date) {
-  const yesterday = new Date(b);
+  date.setUTCDate(
+    date.getUTCDate() + amount
+  );
 
-  yesterday.setDate(yesterday.getDate() - 1);
-
-  return isSameDay(a, yesterday);
+  return date
+    .toISOString()
+    .slice(0, 10);
 }
 
 export async function getUserStreak(
   userId: string
 ) {
-  const latestProgress =
-    await prisma.userProgress.findFirst({
+  const progressRecords =
+    await prisma.userProgress.findMany({
       where: {
         userId,
+        OR: [
+          {
+            lastOpenedAt: {
+              not: null,
+            },
+          },
+          {
+            completedAt: {
+              not: null,
+            },
+          },
+        ],
       },
 
-      orderBy: {
-        lastOpenedAt: "desc",
-      },
+      orderBy: [
+        {
+          lastOpenedAt: "desc",
+        },
+        {
+          completedAt: "desc",
+        },
+      ],
 
       select: {
         lastOpenedAt: true,
+        completedAt: true,
       },
     });
 
-  if (!latestProgress?.lastOpenedAt) {
+  if (progressRecords.length === 0) {
     return {
       streak: 0,
       lastLearningDate: null,
     };
   }
 
-  const today = new Date();
+  const learningDates =
+    progressRecords
+      .map((record) => {
+        const activityDate =
+          record.lastOpenedAt ??
+          record.completedAt;
 
-  const lastDate = latestProgress.lastOpenedAt;
+        return activityDate
+          ? getPakistanDateKey(
+              activityDate
+            )
+          : null;
+      })
+      .filter(
+        (
+          date
+        ): date is string =>
+          date !== null
+      );
 
-  let streak = 0;
+  const learningDays = [
+    ...new Set(learningDates),
+  ].sort((a, b) =>
+    b.localeCompare(a)
+  );
 
-  if (isSameDay(lastDate, today)) {
-    streak = 1;
-  } else if (isYesterday(lastDate, today)) {
-    streak = 1;
+  if (learningDays.length === 0) {
+    return {
+      streak: 0,
+      lastLearningDate: null,
+    };
+  }
+
+  const latestActivity =
+    progressRecords
+      .map(
+        (record) =>
+          record.lastOpenedAt ??
+          record.completedAt
+      )
+      .filter(
+        (
+          date
+        ): date is Date =>
+          date !== null
+      )
+      .sort(
+        (a, b) =>
+          b.getTime() -
+          a.getTime()
+      )[0];
+
+  const lastLearningDate =
+    latestActivity ?? null;
+
+  const today =
+    getPakistanDateKey();
+
+  const yesterday =
+    addDays(today, -1);
+
+  const latestDay =
+    learningDays[0];
+
+  /*
+   * Streak is active when the latest
+   * learning activity happened today
+   * or yesterday.
+   */
+
+  if (
+    latestDay !== today &&
+    latestDay !== yesterday
+  ) {
+    return {
+      streak: 0,
+      lastLearningDate,
+    };
+  }
+
+  let streak = 1;
+
+  let expectedPreviousDay =
+    addDays(
+      latestDay,
+      -1
+    );
+
+  for (
+    let i = 1;
+    i < learningDays.length;
+    i++
+  ) {
+    if (
+      learningDays[i] !==
+      expectedPreviousDay
+    ) {
+      break;
+    }
+
+    streak++;
+
+    expectedPreviousDay =
+      addDays(
+        expectedPreviousDay,
+        -1
+      );
   }
 
   return {
     streak,
-    lastLearningDate: lastDate,
+    lastLearningDate,
   };
 }

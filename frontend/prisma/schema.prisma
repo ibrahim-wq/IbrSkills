@@ -8,136 +8,358 @@ datasource db {
 }
 
 model User {
-  id       String   @id @default(cuid())
-  name     String?
-  email    String   @unique
-  password String?
-  image    String?
-  role     UserRole @default(STUDENT)
+  id           String   @id @default(cuid())
+  name         String?
+  email        String   @unique
+  password     String?
+  image        String?
+  role         UserRole @default(STUDENT)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  currentLevel Int      @default(1)
+  totalXP      Int      @default(0)
 
-  totalXP      Int @default(0)
-  currentLevel Int @default(1)
+  annotations  Annotation[]
+  dailyGoals   DailyGoal[]
+  enrollments  Enrollment[]
+  notes        Note[]
+  quizAttempts QuizAttempt[]
+  achievements UserAchievement[]
+  progress     UserProgress[]
+}
 
-  progress    UserProgress[]
-  dailyGoals  DailyGoal[]
+model Subject {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  nameEn        String
+  nameUr        String
+  descriptionEn String?
+  descriptionUr String?
+  icon          String?
+  color         String?
+  isPublished   Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
   enrollments Enrollment[]
+  levels      Level[]
+}
+
+model Level {
+  id            String   @id @default(cuid())
+  subjectId     String
+  slug          String
+  order         Int
+  titleEn       String
+  titleUr       String
+  descriptionEn String?
+  descriptionUr String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  units   Unit[]
+
+  @@unique([subjectId, slug])
+}
+
+model Unit {
+  id            String   @id @default(cuid())
+  levelId       String
+  slug          String
+  order         Int
+  titleEn       String
+  titleUr       String
+  descriptionEn String?
+  descriptionUr String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  lessons Lesson[]
+  level   Level    @relation(fields: [levelId], references: [id], onDelete: Cascade)
+
+  @@unique([levelId, slug])
+}
+
+model Lesson {
+  id               String   @id @default(cuid())
+  unitId           String
+  slug             String
+  order            Int
+  titleEn          String
+  titleUr          String
+  descriptionEn    String?
+  descriptionUr    String?
+  estimatedMinutes Int      @default(15)
+  isPublished      Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  xpReward         Int      @default(50)
+
+  annotations   Annotation[]
+  contentBlocks ContentBlock[]
+  notes         Note[]
+  quiz          Quiz?
+  progress      UserProgress[]
+
+  unit Unit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([unitId, slug])
+}
+
+model ContentBlock {
+  id          String           @id @default(cuid())
+  lessonId    String
+  type        ContentBlockType
+  order       Int
+  titleEn     String
+  titleUr     String
+  contentEn   String
+  contentUr   String
+  imageUrl    String?
+  videoUrl    String?
+  code        String?
+  formula     String?
+  tableData   Json?
+  isPublished Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([lessonId, order])
+  @@index([lessonId])
+  @@index([type])
+}
+
+model Quiz {
+  id           String   @id @default(cuid())
+  lessonId     String   @unique
+  titleEn      String
+  titleUr      String
+  passingMarks Int      @default(70)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  lesson    Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  attempts  QuizAttempt[]
+  questions QuizQuestion[]
+}
+
+model QuizQuestion {
+  id            String           @id @default(cuid())
+  quizId        String
+  type          QuizQuestionType
+  questionEn    String
+  questionUr    String
+  explanationEn String?
+  explanationUr String?
+  order         Int
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  options        QuizOption[]
+  attemptAnswers QuizAttemptAnswer[]
+
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@unique([quizId, order])
+  @@index([quizId])
+}
+
+model QuizOption {
+  id         String   @id @default(cuid())
+  questionId String
+  optionEn   String
+  optionUr   String
+  isCorrect  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  question       QuizQuestion        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  attemptAnswers QuizAttemptAnswer[]
+
+  @@index([questionId])
+}
+
+model QuizAttempt {
+  id             String   @id @default(cuid())
+  userId         String
+  quizId         String
+  correctAnswers Int
+  totalQuestions Int
+  score          Int
+  passed         Boolean
+  createdAt      DateTime @default(now())
+
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  answers QuizAttemptAnswer[]
+
+  @@index([userId])
+  @@index([quizId])
+  @@index([userId, quizId])
+}
+
+model QuizAttemptAnswer {
+  id        String @id @default(cuid())
+  attemptId String
+
+  questionId       String
+  selectedOptionId String?
+
+  questionEn String
+  questionUr String
+
+  selectedOptionEn String
+  selectedOptionUr String
+
+  correctOptionEn String
+  correctOptionUr String
+
+  isCorrect Boolean @default(false)
+
+  explanationEn String?
+  explanationUr String?
 
   createdAt DateTime @default(now())
+
+  attempt        QuizAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question       QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  selectedOption QuizOption?  @relation(fields: [selectedOptionId], references: [id], onDelete: SetNull)
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+  @@index([questionId])
+  @@index([selectedOptionId])
+}
+
+model Enrollment {
+  id          String    @id @default(cuid())
+  userId      String
+  subjectId   String
+  enrolledAt  DateTime  @default(now())
+  completed   Boolean   @default(false)
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  progress    Float     @default(0)
+  updatedAt   DateTime  @updatedAt
+
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, subjectId])
+  @@index([userId])
+  @@index([subjectId])
+}
+
+model UserProgress {
+  id           String    @id @default(cuid())
+  userId       String
+  lessonId     String
+  completed    Boolean   @default(false)
+  completedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  lastOpenedAt DateTime?
+  percentage   Float     @default(0)
+  timeSpent    Int       @default(0)
+
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@index([userId])
+  @@index([lessonId])
+}
+
+model DailyGoal {
+  id               String   @id @default(cuid())
+  userId           String
+  date             DateTime
+  targetLessons    Int      @default(1)
+  completedLessons Int      @default(0)
+  targetXP         Int      @default(100)
+  earnedXP         Int      @default(0)
+  completed        Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId])
+}
+
+model Achievement {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String
+  icon        String
+  xpReward    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users UserAchievement[]
+}
+
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime @default(now())
+
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@index([userId])
+  @@index([achievementId])
+}
+
+model Note {
+  id        String   @id @default(cuid())
+  userId    String
+  lessonId  String
+  content   String
+  color     String   @default("yellow")
+  createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([lessonId])
+  @@index([userId, lessonId])
+}
+
+model Annotation {
+  id        String   @id @default(cuid())
+  userId    String
+  lessonId  String
+  mode      String
+  color     String
+  size      Float
+  opacity   Float
+  points    Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([lessonId])
+  @@index([userId, lessonId])
 }
 
 enum UserRole {
   STUDENT
   TEACHER
   ADMIN
-}
-
-model Subject {
-  id   String @id @default(cuid())
-  slug String @unique
-
-  nameEn String
-  nameUr String
-
-  descriptionEn String?
-  descriptionUr String?
-
-  icon  String?
-  color String?
-
-  isPublished Boolean @default(true)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  levels Level[]
-
-  enrollments Enrollment[]
-}
-
-model Level {
-  id String @id @default(cuid())
-
-  subjectId String
-
-  slug String
-
-  order Int
-
-  titleEn String
-  titleUr String
-
-  descriptionEn String?
-  descriptionUr String?
-
-  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-
-  units Unit[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([subjectId, slug])
-}
-
-model Unit {
-  id String @id @default(cuid())
-
-  levelId String
-
-  slug String
-
-  order Int
-
-  titleEn String
-  titleUr String
-
-  descriptionEn String?
-  descriptionUr String?
-
-  level Level @relation(fields: [levelId], references: [id], onDelete: Cascade)
-
-  lessons Lesson[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([levelId, slug])
-}
-
-model Lesson {
-  id String @id @default(cuid())
-
-  unitId String
-
-  slug String
-
-  order Int
-
-  titleEn String
-  titleUr String
-
-  descriptionEn String?
-  descriptionUr String?
-
-  estimatedMinutes Int @default(15)
-
-  xpReward Int @default(50)
-
-  isPublished Boolean @default(true)
-
-  unit Unit @relation(fields: [unitId], references: [id], onDelete: Cascade)
-
-  contentBlocks ContentBlock[]
-
-  quiz Quiz?
-
-  progress UserProgress[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([unitId, slug])
 }
 
 enum ContentBlockType {
@@ -158,193 +380,10 @@ enum ContentBlockType {
   TABLE
 }
 
-model ContentBlock {
-  id String @id @default(cuid())
-
-  lessonId String
-
-  type ContentBlockType
-
-  order Int
-
-  titleEn String
-
-  titleUr String
-
-  contentEn String @db.Text
-
-  contentUr String @db.Text
-
-  imageUrl String?
-
-  videoUrl String?
-
-  code String? @db.Text
-
-  formula String?
-
-  tableData Json?
-
-  isPublished Boolean @default(true)
-
-  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-
-  updatedAt DateTime @updatedAt
-
-  @@unique([lessonId, order])
-  @@index([lessonId])
-  @@index([type])
-}
-
 enum QuizQuestionType {
   MULTIPLE_CHOICE
   TRUE_FALSE
   FILL_IN_THE_BLANK
   SHORT_ANSWER
   MATCHING
-}
-
-model Quiz {
-  id String @id @default(cuid())
-
-  lessonId String @unique
-
-  titleEn String
-  titleUr String
-
-  passingMarks Int @default(70)
-
-  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-
-  questions QuizQuestion[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-model QuizQuestion {
-  id String @id @default(cuid())
-
-  quizId String
-
-  type QuizQuestionType
-
-  questionEn String @db.Text
-  questionUr String @db.Text
-
-  explanationEn String? @db.Text
-  explanationUr String? @db.Text
-
-  order Int
-
-  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
-
-  options QuizOption[]
-
-  createdAt DateTime @default(now())
-
-  updatedAt DateTime @updatedAt
-
-  @@unique([quizId, order])
-  @@index([quizId])
-}
-
-model QuizOption {
-  id String @id @default(cuid())
-
-  questionId String
-
-  optionEn String
-  optionUr String
-
-  isCorrect Boolean @default(false)
-
-  question QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-
-  updatedAt DateTime @updatedAt
-
-  @@index([questionId])
-}
-
-model Enrollment {
-  id String @id @default(cuid())
-
-  userId String
-
-  subjectId String
-
-  enrolledAt DateTime @default(now())
-
-  completed Boolean @default(false)
-
-  completedAt DateTime?
-
-  progress Float @default(0)
-
-  createdAt DateTime @default(now())
-
-  updatedAt DateTime @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, subjectId])
-  @@index([userId])
-  @@index([subjectId])
-}
-
-model UserProgress {
-  id String @id @default(cuid())
-
-  userId   String
-  lessonId String
-
-  completed   Boolean   @default(false)
-  completedAt DateTime?
-
-  percentage Float @default(0)
-
-  timeSpent Int @default(0)
-
-  lastOpenedAt DateTime?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, lessonId])
-  @@index([userId])
-  @@index([lessonId])
-}
-
-model DailyGoal {
-  id String @id @default(cuid())
-
-  userId String
-
-  date DateTime
-
-  targetLessons    Int @default(1)
-  completedLessons Int @default(0)
-
-  targetXP Int @default(100)
-  earnedXP Int @default(0)
-
-  completed Boolean @default(false)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, date])
-  @@index([userId])
 }

@@ -1,19 +1,25 @@
+"use client";
+
+import { useLanguage } from "@/app/LanguageProvider";
 import type { LessonContentBlock } from "@/types/contentBlock";
-import { currentLanguage } from "@/lib/language";
 
 interface BaseBlockProps {
   block: LessonContentBlock;
 }
 
-export default function BaseBlock({ block }: BaseBlockProps) {
-  return (
-    <section className="rounded-2xl border border-slate-700 bg-slate-900 p-6">
-      <h2 className="text-3xl font-bold text-lime-300">
-        {block.title[currentLanguage]}
-      </h2>
+export default function BaseBlock({
+  block,
+}: BaseBlockProps) {
+  const { language } = useLanguage();
 
-      <p className="mt-4 text-gray-300">
-        {block.content[currentLanguage]}
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <h3 className="text-2xl font-bold text-slate-900">
+        {block.title[language]}
+      </h3>
+
+      <p className="mt-4 whitespace-pre-wrap text-base leading-8 text-slate-700">
+        {block.content[language]}
       </p>
     </section>
   );

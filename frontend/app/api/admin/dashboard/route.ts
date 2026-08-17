@@ -9,8 +9,23 @@ export async function GET() {
 
     if (!session?.user) {
       return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
+        {
+          message: "Unauthorized",
+        },
+        {
+          status: 401,
+        }
+      );
+    }
+
+    if (session.user.role !== "ADMIN") {
+      return NextResponse.json(
+        {
+          message: "Forbidden",
+        },
+        {
+          status: 403,
+        }
       );
     }
 
@@ -42,7 +57,7 @@ export async function GET() {
       users,
     });
   } catch (error) {
-    console.error(error);
+    console.error("Admin dashboard API error:", error);
 
     return NextResponse.json(
       {

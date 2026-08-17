@@ -1,5 +1,5 @@
-import { PrismaClient } from "../../lib/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../../lib/generated/prisma/client";
 
 const adapter = new PrismaPg({
   connectionString: process.env.DATABASE_URL!,
@@ -99,25 +99,58 @@ async function seedMathematics() {
   });
 
   if (numbersUnit) {
-    await prisma.lesson.upsert({
-      where: {
-        unitId_slug: {
-          unitId: numbersUnit.id,
-          slug: "what-are-numbers",
-        },
-      },
-      update: {},
-      create: {
-        unitId: numbersUnit.id,
+    const lessons = [
+      {
         slug: "what-are-numbers",
         order: 1,
         titleEn: "What are Numbers?",
         titleUr: "اعداد کیا ہیں؟",
       },
-    });
+      {
+        slug: "types-of-numbers",
+        order: 2,
+        titleEn: "Types of Numbers",
+        titleUr: "اعداد کی اقسام",
+      },
+      {
+        slug: "even-and-odd-numbers",
+        order: 3,
+        titleEn: "Even and Odd Numbers",
+        titleUr: "جفت اور طاق اعداد",
+      },
+      {
+        slug: "prime-numbers",
+        order: 4,
+        titleEn: "Prime Numbers",
+        titleUr: "اولی اعداد",
+      },
+      {
+        slug: "roman-numbers",
+        order: 5,
+        titleEn: "Roman Numbers",
+        titleUr: "رومن اعداد",
+      },
+    ];
+
+    for (const lesson of lessons) {
+      await prisma.lesson.upsert({
+        where: {
+          unitId_slug: {
+            unitId: numbersUnit.id,
+            slug: lesson.slug,
+          },
+        },
+        update: {},
+        create: {
+          unitId: numbersUnit.id,
+          ...lesson,
+          xpReward: 50,
+        },
+      });
+    }
   }
 
-  console.log("✅ Mathematics Beginner Units + Lessons Seeded");
+  console.log("✅ Mathematics Beginner Units + 5 Lessons Seeded");
 }
 
 seedMathematics()

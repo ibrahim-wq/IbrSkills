@@ -1,5 +1,7 @@
-"use client";
+﻿"use client";
 
+import { useLanguage } from "@/app/LanguageProvider";
+import QuizAttemptHistory from "@/components/quiz/QuizAttemptHistory";
 import { useState } from "react";
 
 type Option = {
@@ -35,125 +37,499 @@ type Props = {
 };
 
 export default function QuizRenderer({ quiz }: Props) {
+  const { language } = useLanguage();
+
+  const isUrdu = language === "ur";
+
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<QuizResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  function selectAnswer(questionId: string, optionId: string) {
-    setAnswers((prev) => ({
-      ...prev,
+  /*
+   * Increment this after every successful submission.
+   * QuizAttemptHistory uses it to reload the latest attempt.
+   */
+  const [attemptHistoryRefreshKey, setAttemptHistoryRefreshKey] =
+    useState(0);
+
+  const totalQuestions = quiz.questions.length;
+
+  const currentQuestion = quiz.questions[currentIndex];
+
+  const answeredCount = Object.keys(answers).length;
+
+  const allAnswered =
+    answeredCount === totalQuestions &&
+    totalQuestions > 0;
+
+  function selectAnswer(
+    questionId: string,
+    optionId: string
+  ) {
+    setAnswers((previous) => ({
+      ...previous,
       [questionId]: optionId,
     }));
   }
 
+  function goNext() {
+    if (currentIndex < totalQuestions - 1) {
+      setCurrentIndex((previous) => previous + 1);
+    }
+  }
+
+  function goPrevious() {
+    if (currentIndex > 0) {
+      setCurrentIndex((previous) => previous - 1);
+    }
+  }
+
+  function goToQuestion(index: number) {
+    if (
+      index >= 0 &&
+      index < totalQuestions
+    ) {
+      setCurrentIndex(index);
+    }
+  }
+
   async function submitQuiz() {
+    if (loading || !allAnswered) {
+      return;
+    }
+
+    setError(null);
+
     try {
       setLoading(true);
 
-      const response = await fetch("/api/quiz/submit", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          quizId: quiz.id,
-          answers: Object.entries(answers).map(
-            ([questionId, optionId]) => ({
-              questionId,
-              optionId,
-            })
-          ),
-        }),
-      });
+      const response = await fetch(
+        "/api/quiz/submit",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            quizId: quiz.id,
+            answers: Object.entries(
+              answers
+            ).map(
+              ([questionId, optionId]) => ({
+                questionId,
+                optionId,
+              })
+            ),
+          }),
+        }
+      );
 
       const data = await response.json();
 
-      if (data.success) {
-        setResult(data.data);
+      if (
+        !response.ok ||
+        !data.success
+      ) {
+        throw new Error(
+          data?.error ||
+          data?.message ||
+          (isUrdu
+            ? "کوئز جمع نہیں ہو سکا۔"
+            : "Quiz submission failed.")
+        );
       }
-    } catch (error) {
-      console.error(error);
+
+      /*
+       * Show the newly calculated result.
+       */
+      setResult(data.data);
+
+      /*
+       * Tell QuizAttemptHistory to fetch
+       * the newly-created attempt immediately.
+       */
+      setAttemptHistoryRefreshKey(
+        (value) => value + 1
+      );
+    } catch (submitError) {
+      console.error(
+        "Quiz submission error:",
+        submitError
+      );
+
+      setError(
+        isUrdu
+          ? "کوئز جمع نہیں ہو سکا۔ براہِ کرم دوبارہ کوشش کریں۔"
+          : "Unable to submit the quiz. Please try again."
+      );
     } finally {
       setLoading(false);
     }
   }
 
+  function retryQuiz() {
+    setAnswers({});
+    setCurrentIndex(0);
+    setResult(null);
+    setError(null);
+  }
+
+  if (!currentQuestion) {
+    return (
+      <section
+        dir={isUrdu ? "rtl" : "ltr"}
+        className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm"
+      >
+        <h3 className="text-xl font-bold text-slate-900">
+          {isUrdu
+            ? "کوئز دستیاب نہیں ہے"
+            : "Quiz unavailable"}
+        </h3>
+
+        <p className="mt-2 text-slate-500">
+          {isUrdu
+            ? "اس کوئز میں ابھی کوئی سوال موجود نہیں۔"
+            : "This quiz does not contain any questions yet."}
+        </p>
+      </section>
+    );
+  }
+
   return (
-    <section className="mt-12 rounded-xl border p-6">
-      <h2 className="text-3xl font-bold">{quiz.titleEn}</h2>
-      <h3 className="mb-8 text-xl">{quiz.titleUr}</h3>
+    <section
+      dir={isUrdu ? "rtl" : "ltr"}
+      className="space-y-6"
+    >
+      {/* =====================================================
+          HEADER
+      ====================================================== */}
 
-      <div className="space-y-8">
-        {quiz.questions.map((question) => (
-          <div
-            key={question.id}
-            className="rounded-lg border p-5"
-          >
-            <h4 className="text-xl font-semibold">
-              {question.questionEn}
-            </h4>
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="text-2xl font-bold text-slate-900">
+              {isUrdu
+                ? quiz.titleUr
+                : quiz.titleEn}
+            </h3>
 
-            <p dir="rtl" className="mt-2">
-              {question.questionUr}
+            <p className="mt-2 text-sm text-slate-500">
+              {isUrdu
+                ? `${totalQuestions} سوالات • پاس ہونے کے لیے ${quiz.passingMarks}% درکار ہیں`
+                : `${totalQuestions} questions • ${quiz.passingMarks}% required to pass`}
             </p>
+          </div>
 
-            <div className="mt-5 space-y-3">
-              {question.options.map((option) => (
+          <div className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700">
+            {isUrdu
+              ? `جواب دیے گئے: ${answeredCount}/${totalQuestions}`
+              : `Answered: ${answeredCount}/${totalQuestions}`}
+          </div>
+        </div>
+
+        {/* Progress */}
+
+        <div className="mt-5 h-2 overflow-hidden rounded-full bg-slate-100">
+          <div
+            className="h-full rounded-full bg-blue-600 transition-all"
+            style={{
+              width:
+                totalQuestions > 0
+                  ? `${(answeredCount / totalQuestions) * 100}%`
+                  : "0%",
+            }}
+          />
+        </div>
+      </div>
+
+      {/* =====================================================
+          QUESTION NAVIGATOR
+      ====================================================== */}
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p className="mb-3 text-sm font-semibold text-slate-700">
+          {isUrdu
+            ? "سوال منتخب کریں"
+            : "Question Navigator"}
+        </p>
+
+        <div className="flex flex-wrap gap-2">
+          {quiz.questions.map(
+            (question, index) => {
+              const answered = Boolean(
+                answers[question.id]
+              );
+
+              const active =
+                index === currentIndex;
+
+              return (
+                <button
+                  key={question.id}
+                  type="button"
+                  onClick={() =>
+                    goToQuestion(index)
+                  }
+                  className={`h-10 w-10 rounded-lg border text-sm font-semibold transition ${active
+                    ? "border-blue-600 bg-blue-600 text-white"
+                    : answered
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    }`}
+                  aria-label={
+                    isUrdu
+                      ? `سوال ${index + 1}`
+                      : `Question ${index + 1}`
+                  }
+                >
+                  {index + 1}
+                </button>
+              );
+            }
+          )}
+        </div>
+      </div>
+
+      {/* =====================================================
+          CURRENT QUESTION
+      ====================================================== */}
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div>
+          <p className="text-sm font-semibold text-blue-600">
+            {isUrdu
+              ? `سوال ${currentIndex + 1} از ${totalQuestions}`
+              : `Question ${currentIndex + 1} of ${totalQuestions}`}
+          </p>
+
+          <h4 className="mt-3 text-xl font-semibold leading-8 text-slate-900">
+            {isUrdu
+              ? currentQuestion.questionUr
+              : currentQuestion.questionEn}
+          </h4>
+        </div>
+
+        {/* Options */}
+
+        <div className="mt-6 space-y-3">
+          {currentQuestion.options.map(
+            (option) => {
+              const selected =
+                answers[
+                currentQuestion.id
+                ] === option.id;
+
+              return (
                 <label
                   key={option.id}
-                  className="block cursor-pointer rounded border p-3"
+                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${selected
+                    ? "border-blue-500 bg-blue-50"
+                    : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                    }`}
                 >
                   <input
                     type="radio"
-                    name={question.id}
-                    checked={answers[question.id] === option.id}
-                    onChange={() =>
-                      selectAnswer(question.id, option.id)
+                    name={
+                      currentQuestion.id
                     }
+                    value={option.id}
+                    checked={selected}
+                    onChange={() =>
+                      selectAnswer(
+                        currentQuestion.id,
+                        option.id
+                      )
+                    }
+                    className="mt-1"
                   />
 
-                  <span className="ml-3">
-                    {option.optionEn}
-                    <br />
-                    <span dir="rtl">{option.optionUr}</span>
+                  <span className="leading-7 text-slate-700">
+                    {isUrdu
+                      ? option.optionUr
+                      : option.optionEn}
                   </span>
                 </label>
-              ))}
-            </div>
-          </div>
-        ))}
+              );
+            }
+          )}
+        </div>
       </div>
 
-      <button
-        onClick={submitQuiz}
-        disabled={loading}
-        className="mt-8 rounded-lg border px-6 py-3"
-      >
-        {loading ? "Checking..." : "Submit Quiz"}
-      </button>
+      {/* =====================================================
+          NAVIGATION
+      ====================================================== */}
 
-      {result && (
-        <div className="mt-8 rounded-lg border p-5">
-          <h3 className="text-2xl font-bold">
-            Quiz Result
-          </h3>
+      <div className="flex flex-col gap-3 sm:flex-row sm:justify-between">
+        <button
+          type="button"
+          onClick={goPrevious}
+          disabled={currentIndex === 0}
+          className="rounded-xl border border-slate-200 bg-white px-5 py-3 font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {isUrdu
+            ? "← پچھلا سوال"
+            : "← Previous"}
+        </button>
 
-          <p className="mt-3">
-            Correct Answers: {result.correctAnswers} / {result.totalQuestions}
-          </p>
-
-          <p>Score: {result.score}%</p>
-
-          <p
-            className={`font-bold ${result.passed
-              ? "text-green-600"
-              : "text-red-600"
-              }`}
+        {currentIndex <
+          totalQuestions - 1 ? (
+          <button
+            type="button"
+            onClick={goNext}
+            className="rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white transition hover:bg-blue-700"
           >
-            {result.passed ? "Passed ✅" : "Failed ❌"}
-          </p>
+            {isUrdu
+              ? "اگلا سوال →"
+              : "Next →"}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={submitQuiz}
+            disabled={
+              loading || !allAnswered
+            }
+            className="rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-400"
+          >
+            {loading
+              ? isUrdu
+                ? "چیک کیا جا رہا ہے..."
+                : "Checking..."
+              : isUrdu
+                ? "کوئز جمع کریں"
+                : "Submit Quiz"}
+          </button>
+        )}
+      </div>
+
+      {/* =====================================================
+          SUBMIT REMINDER
+      ====================================================== */}
+
+      {!allAnswered && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          {isUrdu
+            ? `کوئز جمع کرنے سے پہلے تمام سوالات کے جواب دیں۔ باقی: ${totalQuestions - answeredCount}`
+            : `Please answer all questions before submitting. Remaining: ${totalQuestions - answeredCount}`}
         </div>
       )}
+
+      {/* =====================================================
+          ERROR
+      ====================================================== */}
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700"
+        >
+          {error}
+        </div>
+      )}
+
+      {/* =====================================================
+          RESULT
+      ====================================================== */}
+
+      {result && (
+        <div
+          className={`rounded-2xl border p-6 ${result.passed
+            ? "border-emerald-200 bg-emerald-50"
+            : "border-red-200 bg-red-50"
+            }`}
+        >
+          <h3 className="text-2xl font-bold text-slate-900">
+            {isUrdu
+              ? "کوئز کا نتیجہ"
+              : "Quiz Result"}
+          </h3>
+
+          <div className="mt-5 grid gap-4 sm:grid-cols-3">
+            {/* Correct Answers */}
+
+            <div className="rounded-xl bg-white/70 p-4">
+              <p className="text-sm text-slate-500">
+                {isUrdu
+                  ? "درست جوابات"
+                  : "Correct Answers"}
+              </p>
+
+              <p className="mt-1 text-2xl font-bold text-slate-900">
+                {result.correctAnswers}/
+                {result.totalQuestions}
+              </p>
+            </div>
+
+            {/* Score */}
+
+            <div className="rounded-xl bg-white/70 p-4">
+              <p className="text-sm text-slate-500">
+                {isUrdu
+                  ? "اسکور"
+                  : "Score"}
+              </p>
+
+              <p className="mt-1 text-2xl font-bold text-slate-900">
+                {result.score}%
+              </p>
+            </div>
+
+            {/* Status */}
+
+            <div className="rounded-xl bg-white/70 p-4">
+              <p className="text-sm text-slate-500">
+                {isUrdu
+                  ? "حیثیت"
+                  : "Status"}
+              </p>
+
+              <p
+                className={`mt-1 text-xl font-bold ${result.passed
+                  ? "text-emerald-700"
+                  : "text-red-700"
+                  }`}
+              >
+                {result.passed
+                  ? isUrdu
+                    ? "✓ کامیاب"
+                    : "✓ Passed"
+                  : isUrdu
+                    ? "✗ ناکام"
+                    : "✗ Failed"}
+              </p>
+            </div>
+          </div>
+
+          <p className="mt-5 text-sm text-slate-600">
+            {isUrdu
+              ? `پاس ہونے کے لیے ${quiz.passingMarks}% درکار ہیں۔`
+              : `You need ${quiz.passingMarks}% to pass.`}
+          </p>
+
+          <button
+            type="button"
+            onClick={retryQuiz}
+            className="mt-5 rounded-xl border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            {isUrdu
+              ? "دوبارہ کوشش کریں"
+              : "Retry Quiz"}
+          </button>
+        </div>
+      )}
+
+      {/* =====================================================
+          ATTEMPT HISTORY
+      ====================================================== */}
+
+      <QuizAttemptHistory
+        quizId={quiz.id}
+        refreshKey={
+          attemptHistoryRefreshKey
+        }
+      />
     </section>
   );
 }

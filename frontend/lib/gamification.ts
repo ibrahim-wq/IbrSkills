@@ -9,14 +9,10 @@ export interface LevelInfo {
 
 const XP_SCALE_FACTOR = 25;
 
-/**
- * Calculates user level and progression metrics based on total XP.
- */
 export function calculateLevel(totalXP: number): LevelInfo {
   const safeXP = Math.max(0, totalXP);
 
-  const level =
-    Math.floor(Math.sqrt(safeXP / XP_SCALE_FACTOR)) + 1;
+  const level = Math.floor(Math.sqrt(safeXP / XP_SCALE_FACTOR)) + 1;
 
   const xpForCurrentLevel =
     Math.pow(level - 1, 2) * XP_SCALE_FACTOR;

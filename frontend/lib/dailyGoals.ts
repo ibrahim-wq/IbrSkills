@@ -1,9 +1,14 @@
+﻿import {
+  DAILY_GOAL_TARGET_LESSONS,
+  DAILY_GOAL_TARGET_XP,
+} from "@/lib/daily-goal-config";
+
+import { getPakistanStartOfDay } from "@/lib/date/pakistan";
+
 import { prisma } from "@/lib/prisma";
 
 export async function getTodayGoal(userId: string) {
-  const today = new Date();
-
-  today.setHours(0, 0, 0, 0);
+  const today = getPakistanStartOfDay();
 
   let goal = await prisma.dailyGoal.findUnique({
     where: {
@@ -19,8 +24,8 @@ export async function getTodayGoal(userId: string) {
       data: {
         userId,
         date: today,
-        targetLessons: 3,
-        targetXP: 200,
+        targetLessons: DAILY_GOAL_TARGET_LESSONS,
+        targetXP: DAILY_GOAL_TARGET_XP,
       },
     });
   }

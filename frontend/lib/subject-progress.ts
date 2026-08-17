@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+﻿import { prisma } from "@/lib/prisma";
 
 export async function getSubjectProgress(userId: string) {
   const subjects = await prisma.subject.findMany({
@@ -11,6 +11,9 @@ export async function getSubjectProgress(userId: string) {
           units: {
             include: {
               lessons: {
+                where: {
+                  isPublished: true,
+                },
                 include: {
                   progress: {
                     where: {
@@ -62,7 +65,6 @@ export async function getSubjectProgress(userId: string) {
       nameUr: subject.nameUr,
       icon: subject.icon,
       color: subject.color,
-
       totalLessons,
       completedLessons,
       percentage,

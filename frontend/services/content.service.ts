@@ -1,9 +1,29 @@
-import { lessonContent } from "@/data/lessonContent";
+import { prisma } from "@/lib/prisma";
 
-export function getLessonContent(
-  lessonId: string
+export async function getLessonContent(
+  lessonSlug: string
 ) {
-  return lessonContent.filter(
-    (block) => block.lessonId === lessonId
-  );
+  const lesson = await prisma.lesson.findFirst({
+    where: {
+      slug: lessonSlug,
+      isPublished: true,
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  if (!lesson) {
+    return [];
+  }
+
+  return prisma.contentBlock.findMany({
+    where: {
+      lessonId: lesson.id,
+      isPublished: true,
+    },
+    orderBy: {
+      order: "asc",
+    },
+  });
 }

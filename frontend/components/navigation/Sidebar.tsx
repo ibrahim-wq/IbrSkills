@@ -1,58 +1,72 @@
-"use client";
+﻿"use client";
 
-import Link from "next/link";
 import {
-  LayoutDashboard,
   BookOpen,
   Brain,
   Calculator,
-  Trophy,
+  LayoutDashboard,
   Settings,
+  Trophy,
 } from "lucide-react";
+
+import Link from "next/link";
+
+import { useLanguage } from "@/app/LanguageProvider";
+import { translations } from "@/lib/translations";
 
 const links = [
   {
-    name: "Dashboard",
+    key: "dashboard",
     href: "/dashboard",
     icon: LayoutDashboard,
   },
   {
-    name: "Subjects",
+    key: "subjects",
     href: "/subjects",
     icon: BookOpen,
   },
   {
-    name: "AI Mentor",
+    key: "aiMentor",
     href: "/ai",
     icon: Brain,
   },
   {
-    name: "Calculator",
+    key: "calculator",
     href: "/calculator",
     icon: Calculator,
   },
   {
-    name: "Achievements",
+    key: "achievements",
     href: "/achievements",
     icon: Trophy,
   },
   {
-    name: "Settings",
+    key: "settings",
     href: "/settings",
     icon: Settings,
   },
-];
+] as const;
 
 export default function Sidebar() {
-  return (
-    <aside className="w-64 h-screen bg-slate-900 text-white p-6">
+  const { language } = useLanguage();
 
-      <h1 className="text-3xl font-bold mb-10">
-        IbrSkills
-      </h1>
+  const t = translations[language];
+
+  return (
+    <aside
+      className="w-64 shrink-0 border-r border-slate-200 bg-white p-5 text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
+    >
+      <div className="mb-8">
+        <h1 className="text-2xl font-bold">
+          IbrSkills
+        </h1>
+
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Learn. Build. Master.
+        </p>
+      </div>
 
       <nav className="space-y-2">
-
         {links.map((link) => {
           const Icon = link.icon;
 
@@ -60,15 +74,16 @@ export default function Sidebar() {
             <Link
               key={link.href}
               href={link.href}
-              className="flex items-center gap-3 rounded-xl p-3 hover:bg-slate-800 transition"
+              className="flex items-center gap-3 rounded-xl p-3 text-slate-700 transition hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
             >
               <Icon size={20} />
 
-              {link.name}
+              <span>
+                {t.navigation[link.key]}
+              </span>
             </Link>
           );
         })}
-
       </nav>
     </aside>
   );

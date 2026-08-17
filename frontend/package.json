@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
     "seed": "tsx prisma/seed/index.ts"
@@ -15,6 +15,7 @@
     "bcrypt": "^6.0.0",
     "framer-motion": "^12.43.0",
     "lucide-react": "^1.28.0",
+    "mathjs": "^15.2.0",
     "next": "16.2.12",
     "next-auth": "^5.0.0-beta.32",
     "pg": "^8.22.0",

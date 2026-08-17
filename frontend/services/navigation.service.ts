@@ -1,31 +1,167 @@
-import { lessons } from "@/data/lessons";
+import { prisma } from "@/lib/prisma";
 
-export function getLessonIndex(
-  lessonId: string
+/**
+ * =========================================================
+ * FIND CURRENT LESSON
+ * =========================================================
+ *
+ * lessonSlug = URL lesson slug
+ * unitSlug   = URL unit slug
+ *
+ * Example:
+ *
+ * /courses/mathematics/stage-1/numbers/number-names
+ *
+ * lessonSlug = "number-names"
+ * unitSlug   = "numbers"
+ */
+async function getCurrentLesson(
+  lessonSlug: string,
+  unitSlug?: string
 ) {
-  return lessons.findIndex(
-    (lesson) => lesson.id === lessonId
+  return prisma.lesson.findFirst({
+    where: {
+      slug: lessonSlug,
+
+      ...(unitSlug
+        ? {
+          unit: {
+            slug: unitSlug,
+          },
+        }
+        : {}),
+    },
+
+    select: {
+      id: true,
+      slug: true,
+      titleEn: true,
+      titleUr: true,
+      order: true,
+      unitId: true,
+      isPublished: true,
+    },
+  });
+}
+
+/**
+ * =========================================================
+ * GET PREVIOUS LESSON
+ * =========================================================
+ */
+export async function getPreviousLesson(
+  lessonSlug: string,
+  unitSlug?: string
+) {
+  const currentLesson = await getCurrentLesson(
+    lessonSlug,
+    unitSlug
   );
+
+  if (!currentLesson) {
+    return null;
+  }
+
+  return prisma.lesson.findFirst({
+    where: {
+      unitId: currentLesson.unitId,
+      isPublished: true,
+      order: {
+        lt: currentLesson.order,
+      },
+    },
+
+    orderBy: {
+      order: "desc",
+    },
+
+    select: {
+      id: true,
+      slug: true,
+      titleEn: true,
+      titleUr: true,
+      order: true,
+    },
+  });
 }
 
-export function getPreviousLesson(
-  lessonId: string
+/**
+ * =========================================================
+ * GET NEXT LESSON
+ * =========================================================
+ */
+export async function getNextLesson(
+  lessonSlug: string,
+  unitSlug?: string
 ) {
-  const index = getLessonIndex(lessonId);
+  const currentLesson = await getCurrentLesson(
+    lessonSlug,
+    unitSlug
+  );
 
-  if (index <= 0) return null;
+  if (!currentLesson) {
+    return null;
+  }
 
-  return lessons[index - 1];
+  return prisma.lesson.findFirst({
+    where: {
+      unitId: currentLesson.unitId,
+      isPublished: true,
+      order: {
+        gt: currentLesson.order,
+      },
+    },
+
+    orderBy: {
+      order: "asc",
+    },
+
+    select: {
+      id: true,
+      slug: true,
+      titleEn: true,
+      titleUr: true,
+      order: true,
+    },
+  });
 }
 
-export function getNextLesson(
-  lessonId: string
+/**
+ * =========================================================
+ * GET ALL LESSONS IN CURRENT UNIT
+ * =========================================================
+ */
+export async function getUnitLessons(
+  unitSlug: string,
+  levelId?: string
 ) {
-  const index = getLessonIndex(lessonId);
+  return prisma.lesson.findMany({
+    where: {
+      isPublished: true,
 
-  if (index === -1) return null;
+      unit: {
+        slug: unitSlug,
 
-  if (index >= lessons.length - 1) return null;
+        ...(levelId
+          ? {
+            levelId,
+          }
+          : {}),
+      },
+    },
 
-  return lessons[index + 1];
+    orderBy: {
+      order: "asc",
+    },
+
+    select: {
+      id: true,
+      slug: true,
+      titleEn: true,
+      titleUr: true,
+      order: true,
+      estimatedMinutes: true,
+      xpReward: true,
+    },
+  });
 }
