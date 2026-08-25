@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 export async function POST(request: Request) {
   try {
     /* =========================================================
-       AUTHENTICATION
+       AUTHENTICATED USER
        ========================================================= */
 
     const session = await auth();
@@ -27,23 +27,84 @@ export async function POST(request: Request) {
        REQUEST BODY
        ========================================================= */
 
-    const body = await request.json();
+    let body: unknown;
 
-    const lessonId =
-      typeof body?.lessonId === "string"
-        ? body.lessonId.trim()
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Invalid JSON body.",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    if (
+      typeof body !== "object" ||
+      body === null
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Invalid request body.",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    const {
+      lessonId: rawLessonId,
+      lessonSlug: rawLessonSlug,
+      unitSlug: rawUnitSlug,
+      seconds: rawSeconds,
+    } = body as {
+      lessonId?: unknown;
+      lessonSlug?: unknown;
+      unitSlug?: unknown;
+      seconds?: unknown;
+    };
+
+    /* =========================================================
+       SUPPORT BOTH:
+       - lessonSlug
+       - lessonId
+       
+       Existing LessonTimeTracker sends lessonId,
+       but that value is currently the URL slug.
+       ========================================================= */
+
+    const lessonIdentifier =
+      typeof rawLessonSlug === "string"
+        ? rawLessonSlug.trim().toLowerCase()
+        : typeof rawLessonId === "string"
+          ? rawLessonId.trim().toLowerCase()
+          : "";
+
+    const unitSlug =
+      typeof rawUnitSlug === "string"
+        ? rawUnitSlug.trim().toLowerCase()
         : "";
 
     const seconds =
-      typeof body?.seconds === "number"
-        ? Math.floor(body.seconds)
-        : 0;
+      typeof rawSeconds === "number"
+        ? rawSeconds
+        : Number(rawSeconds);
 
-    if (!lessonId) {
+    /* =========================================================
+       VALIDATION
+       ========================================================= */
+
+    if (!lessonIdentifier) {
       return NextResponse.json(
         {
           success: false,
-          error: "Lesson ID required.",
+          error: "Lesson identifier required.",
         },
         {
           status: 400,
@@ -51,11 +112,11 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!Number.isFinite(seconds) || seconds <= 0) {
+    if (!Number.isFinite(seconds)) {
       return NextResponse.json(
         {
           success: false,
-          error: "Valid time in seconds is required.",
+          error: "Valid seconds value required.",
         },
         {
           status: 400,
@@ -63,13 +124,19 @@ export async function POST(request: Request) {
       );
     }
 
-    /*
-     * Prevent unreasonable client values.
-     *
-     * The tracker will normally send small intervals,
-     * but the server should never blindly trust client input.
-     */
-    const safeSeconds = Math.min(seconds, 3600);
+    const safeSeconds = Math.max(
+      0,
+      Math.floor(seconds)
+    );
+
+    if (safeSeconds <= 0) {
+      return NextResponse.json({
+        success: true,
+        data: {
+          timeSpent: 0,
+        },
+      });
+    }
 
     /* =========================================================
        RESOLVE USER
@@ -79,7 +146,6 @@ export async function POST(request: Request) {
       where: {
         email: session.user.email,
       },
-
       select: {
         id: true,
       },
@@ -98,17 +164,34 @@ export async function POST(request: Request) {
     }
 
     /* =========================================================
-       VERIFY LESSON
+       RESOLVE LESSON
        ========================================================= */
 
     const lesson = await prisma.lesson.findFirst({
       where: {
-        id: lessonId,
         isPublished: true,
+
+        OR: [
+          {
+            slug: lessonIdentifier,
+          },
+          {
+            id: lessonIdentifier,
+          },
+        ],
+
+        ...(unitSlug
+          ? {
+            unit: {
+              slug: unitSlug,
+            },
+          }
+          : {}),
       },
 
       select: {
         id: true,
+        slug: true,
       },
     });
 
@@ -148,7 +231,6 @@ export async function POST(request: Request) {
           timeSpent: {
             increment: safeSeconds,
           },
-
           lastOpenedAt: new Date(),
         },
 
@@ -169,6 +251,7 @@ export async function POST(request: Request) {
 
       data: {
         lessonId: progress.lessonId,
+        lessonSlug: lesson.slug,
         timeSpent: progress.timeSpent,
         completed: progress.completed,
       },

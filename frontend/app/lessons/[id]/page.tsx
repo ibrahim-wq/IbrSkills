@@ -1,10 +1,8 @@
 import LessonRenderer from "@/app/components/lesson/LessonRenderer";
 import { auth } from "@/auth";
-import AIMentor from "@/components/ai-mentor/AIMentor";
 import LessonHeader from "@/components/lesson/LessonHeader";
 import LessonNavigation from "@/components/lesson/LessonNavigation";
 import CompleteLessonButton from "@/components/progress/CompleteLessonButton";
-import LessonTimeTracker from "@/components/progress/LessonTimeTracker";
 import QuizRenderer from "@/components/quiz/QuizRenderer";
 import StudyToolbox from "@/components/study-tools/StudyToolbox";
 import Card from "@/components/ui/Card";
@@ -17,18 +15,14 @@ type Props = {
   }>;
 };
 
-export default async function LessonPage({
-  params,
-}: Props) {
+export default async function LessonPage({ params }: Props) {
   const { id } = await params;
 
   const session = await auth();
 
-  /*
-   * =========================================================
-   * LOAD LESSON
-   * =========================================================
-   */
+  /* =========================================================
+     FIND LESSON
+     ========================================================= */
 
   const lesson = await prisma.lesson.findUnique({
     where: {
@@ -36,9 +30,6 @@ export default async function LessonPage({
     },
 
     include: {
-      /*
-       * Published lesson content
-       */
       contentBlocks: {
         where: {
           isPublished: true,
@@ -49,9 +40,6 @@ export default async function LessonPage({
         },
       },
 
-      /*
-       * Quiz
-       */
       quiz: {
         include: {
           questions: {
@@ -72,9 +60,6 @@ export default async function LessonPage({
         },
       },
 
-      /*
-       * Unit + Level + Subject
-       */
       unit: {
         include: {
           level: {
@@ -83,9 +68,6 @@ export default async function LessonPage({
             },
           },
 
-          /*
-           * All published lessons in this unit
-           */
           lessons: {
             where: {
               isPublished: true,
@@ -100,11 +82,9 @@ export default async function LessonPage({
     },
   });
 
-  /*
-   * =========================================================
-   * LESSON NOT FOUND
-   * =========================================================
-   */
+  /* =========================================================
+     LESSON NOT FOUND
+     ========================================================= */
 
   if (!lesson) {
     return (
@@ -114,26 +94,21 @@ export default async function LessonPage({
             <h1 className="text-3xl font-bold">
               Lesson Not Found
             </h1>
+
+            <p className="mt-3 text-slate-600">
+              The requested lesson could not be found.
+            </p>
           </div>
         </Card>
       </main>
     );
   }
 
-  /*
-   * =========================================================
-   * DEFAULT PROGRESS STATE
-   * =========================================================
-   */
+  /* =========================================================
+     USER PROGRESS
+     ========================================================= */
 
   let isCompleted = false;
-  let completedLessons = 0;
-
-  /*
-   * =========================================================
-   * USER + ACCESS + PROGRESS
-   * =========================================================
-   */
 
   if (session?.user?.email) {
     const user = await prisma.user.findUnique({
@@ -143,11 +118,9 @@ export default async function LessonPage({
     });
 
     if (user) {
-      /*
-       * -----------------------------------------------------
-       * LESSON ACCESS
-       * -----------------------------------------------------
-       */
+      /* -------------------------------------------------------
+         CHECK LESSON ACCESS
+         ------------------------------------------------------- */
 
       const hasAccess = await canAccessLesson(
         user.id,
@@ -160,7 +133,7 @@ export default async function LessonPage({
             <Card>
               <div className="space-y-4 py-10 text-center">
                 <h1 className="text-3xl font-bold">
-                  Lesson Locked
+                  🔒 Lesson Locked
                 </h1>
 
                 <p className="text-slate-600">
@@ -172,11 +145,9 @@ export default async function LessonPage({
         );
       }
 
-      /*
-       * -----------------------------------------------------
-       * CURRENT LESSON PROGRESS
-       * -----------------------------------------------------
-       */
+      /* -------------------------------------------------------
+         CREATE / UPDATE USER PROGRESS
+         ------------------------------------------------------- */
 
       const now = new Date();
 
@@ -200,51 +171,13 @@ export default async function LessonPage({
           },
         });
 
-      /*
-       * Current lesson completion
-       */
-
       isCompleted = progressRecord.completed;
-
-      /*
-       * -----------------------------------------------------
-       * REAL UNIT PROGRESS
-       * -----------------------------------------------------
-       *
-       * Count only lessons that:
-       *
-       * 1. Belong to this unit
-       * 2. Are published
-       * 3. Are actually completed by this user
-       */
-
-      const unitLessonIds =
-        lesson.unit.lessons.map(
-          (unitLesson) => unitLesson.id
-        );
-
-      if (unitLessonIds.length > 0) {
-        completedLessons =
-          await prisma.userProgress.count({
-            where: {
-              userId: user.id,
-
-              lessonId: {
-                in: unitLessonIds,
-              },
-
-              completed: true,
-            },
-          });
-      }
     }
   }
 
-  /*
-   * =========================================================
-   * LESSON NAVIGATION
-   * =========================================================
-   */
+  /* =========================================================
+     LESSON NAVIGATION
+     ========================================================= */
 
   const currentIndex =
     lesson.unit.lessons.findIndex(
@@ -257,106 +190,35 @@ export default async function LessonPage({
       : null;
 
   const nextLesson =
-    lesson.unit.lessons[currentIndex + 1] ??
-    null;
-
-  /*
-   * =========================================================
-   * LESSON POSITION
-   * =========================================================
-   */
+    currentIndex >= 0
+      ? lesson.unit.lessons[currentIndex + 1] ?? null
+      : null;
 
   const lessonNumber =
-    currentIndex + 1;
+    currentIndex >= 0
+      ? currentIndex + 1
+      : 1;
 
   const totalLessons =
     lesson.unit.lessons.length;
 
-  /*
-   * =========================================================
-   * REAL UNIT PROGRESS
-   * =========================================================
-   *
-   * IMPORTANT:
-   *
-   * This is NOT:
-   *
-   * lessonNumber / totalLessons
-   *
-   * It is:
-   *
-   * completedLessons / totalLessons
-   */
-
   const progress =
-    totalLessons === 0
-      ? 0
-      : Math.round(
-        (completedLessons /
-          totalLessons) *
-        100
-      );
+    totalLessons > 0
+      ? Math.round(
+        (lessonNumber / totalLessons) * 100
+      )
+      : 0;
 
-  /*
-   * =========================================================
-   * AI MENTOR CONTEXT
-   * =========================================================
-   */
-
-  const aiMentorContext = {
-    subject: {
-      id: lesson.unit.level.subject.id,
-      nameEn:
-        lesson.unit.level.subject.nameEn,
-      nameUr:
-        lesson.unit.level.subject.nameUr,
-    },
-
-    level: {
-      id: lesson.unit.level.id,
-      titleEn:
-        lesson.unit.level.titleEn,
-      titleUr:
-        lesson.unit.level.titleUr,
-    },
-
-    unit: {
-      id: lesson.unit.id,
-      titleEn:
-        lesson.unit.titleEn,
-      titleUr:
-        lesson.unit.titleUr,
-    },
-
-    lesson: {
-      id: lesson.id,
-      titleEn: lesson.titleEn,
-      titleUr: lesson.titleUr,
-    },
-
-    language: "en" as const,
-  };
-
-  /*
-   * =========================================================
-   * PAGE
-   * =========================================================
-   */
+  /* =========================================================
+     PAGE
+     ========================================================= */
 
   return (
     <main className="relative min-h-screen">
 
       {/* =====================================================
-          LESSON TIME TRACKER
-      ===================================================== */}
-
-      <LessonTimeTracker
-        lessonId={lesson.id}
-      />
-
-      {/* =====================================================
           LESSON HEADER
-      ===================================================== */}
+          ===================================================== */}
 
       <LessonHeader
         subjectNameEn={
@@ -383,92 +245,80 @@ export default async function LessonPage({
         lessonTitleUr={
           lesson.titleUr
         }
-        lessonNumber={
-          lessonNumber
-        }
-        totalLessons={
-          totalLessons
-        }
+        lessonNumber={lessonNumber}
+        totalLessons={totalLessons}
         estimatedMinutes={
           lesson.estimatedMinutes
         }
-        progress={
-          progress
-        }
+        progress={progress}
       />
 
       {/* =====================================================
           LESSON CONTENT
-      ===================================================== */}
+          ===================================================== */}
 
       <LessonRenderer
-        blocks={
-          lesson.contentBlocks
-        }
+        blocks={lesson.contentBlocks}
       />
 
       {/* =====================================================
           STUDY TOOLBOX
-      ===================================================== */}
+          ===================================================== */}
 
       <StudyToolbox
-        lessonId={
-          lesson.id
-        }
+        lessonId={lesson.id}
       />
 
       {/* =====================================================
           QUIZ
-      ===================================================== */}
+          ===================================================== */}
 
       {lesson.quiz && (
         <QuizRenderer
-          quiz={
-            lesson.quiz
-          }
+          quiz={lesson.quiz}
         />
       )}
 
       {/* =====================================================
           COMPLETION + NAVIGATION
-      ===================================================== */}
+          ===================================================== */}
 
       <Card>
         <div className="space-y-6">
 
           <CompleteLessonButton
-            lessonSlug={
-              lesson.slug
-            }
-            unitSlug={
-              lesson.unit.slug
-            }
-            completed={
-              isCompleted
-            }
+            lessonSlug={lesson.slug}
+            unitSlug={lesson.unit.slug}
+            completed={isCompleted}
           />
 
           <LessonNavigation
-            previousLesson={
+            previousHref={
               previousLesson
+                ? `/lessons/${previousLesson.id}`
+                : undefined
             }
-            nextLesson={
+            nextHref={
               nextLesson
+                ? `/lessons/${nextLesson.id}`
+                : undefined
+            }
+            previousTitleEn={
+              previousLesson?.titleEn
+            }
+            previousTitleUr={
+              previousLesson?.titleUr
+            }
+            nextTitleEn={
+              nextLesson?.titleEn
+            }
+            nextTitleUr={
+              nextLesson?.titleUr
             }
           />
 
         </div>
       </Card>
-
-      {/* =====================================================
-          AI MENTOR
-      ===================================================== */}
-
-      <AIMentor
-        context={
-          aiMentorContext
-        }
-      />
 
     </main>
   );

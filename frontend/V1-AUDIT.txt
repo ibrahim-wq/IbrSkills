@@ -1,0 +1,2228 @@
+===== IbrSkills V1 AUDIT =====
+
+
+
+===== FILE: prisma\schema.prisma =====
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String?
+  email        String   @unique
+  password     String?
+  image        String?
+  role         UserRole @default(STUDENT)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  currentLevel Int      @default(1)
+  totalXP      Int      @default(0)
+
+  annotations  Annotation[]
+  dailyGoals   DailyGoal[]
+  enrollments  Enrollment[]
+  notes        Note[]
+  quizAttempts QuizAttempt[]
+  achievements UserAchievement[]
+  progress     UserProgress[]
+}
+
+model Subject {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  nameEn        String
+  nameUr        String
+  descriptionEn String?
+  descriptionUr String?
+  icon          String?
+  color         String?
+  isPublished   Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  enrollments Enrollment[]
+  levels      Level[]
+}
+
+model Level {
+  id            String   @id @default(cuid())
+  subjectId     String
+  slug          String
+  order         Int
+  titleEn       String
+  titleUr       String
+  descriptionEn String?
+  descriptionUr String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  units   Unit[]
+
+  @@unique([subjectId, slug])
+}
+
+model Unit {
+  id            String   @id @default(cuid())
+  levelId       String
+  slug          String
+  order         Int
+  titleEn       String
+  titleUr       String
+  descriptionEn String?
+  descriptionUr String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  lessons Lesson[]
+  level   Level    @relation(fields: [levelId], references: [id], onDelete: Cascade)
+
+  @@unique([levelId, slug])
+}
+
+model Lesson {
+  id               String   @id @default(cuid())
+  unitId           String
+  slug             String
+  order            Int
+  titleEn          String
+  titleUr          String
+  descriptionEn    String?
+  descriptionUr    String?
+  estimatedMinutes Int      @default(15)
+  isPublished      Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  xpReward         Int      @default(50)
+
+  annotations   Annotation[]
+  contentBlocks ContentBlock[]
+  notes         Note[]
+  quiz          Quiz?
+  progress      UserProgress[]
+
+  unit Unit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([unitId, slug])
+}
+
+model ContentBlock {
+  id          String           @id @default(cuid())
+  lessonId    String
+  type        ContentBlockType
+  order       Int
+  titleEn     String
+  titleUr     String
+  contentEn   String
+  contentUr   String
+  imageUrl    String?
+  videoUrl    String?
+  code        String?
+  formula     String?
+  tableData   Json?
+  isPublished Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([lessonId, order])
+  @@index([lessonId])
+  @@index([type])
+}
+
+model Quiz {
+  id           String   @id @default(cuid())
+  lessonId     String   @unique
+  titleEn      String
+  titleUr      String
+  passingMarks Int      @default(70)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  lesson    Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  attempts  QuizAttempt[]
+  questions QuizQuestion[]
+}
+
+model QuizQuestion {
+  id            String           @id @default(cuid())
+  quizId        String
+  type          QuizQuestionType
+  questionEn    String
+  questionUr    String
+  explanationEn String?
+  explanationUr String?
+  order         Int
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  options        QuizOption[]
+  attemptAnswers QuizAttemptAnswer[]
+
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@unique([quizId, order])
+  @@index([quizId])
+}
+
+model QuizOption {
+  id         String   @id @default(cuid())
+  questionId String
+  optionEn   String
+  optionUr   String
+  isCorrect  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  question       QuizQuestion        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  attemptAnswers QuizAttemptAnswer[]
+
+  @@index([questionId])
+}
+
+model QuizAttempt {
+  id             String   @id @default(cuid())
+  userId         String
+  quizId         String
+  correctAnswers Int
+  totalQuestions Int
+  score          Int
+  passed         Boolean
+  createdAt      DateTime @default(now())
+
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  answers QuizAttemptAnswer[]
+
+  @@index([userId])
+  @@index([quizId])
+  @@index([userId, quizId])
+}
+
+model QuizAttemptAnswer {
+  id        String @id @default(cuid())
+  attemptId String
+
+  questionId       String
+  selectedOptionId String?
+
+  questionEn String
+  questionUr String
+
+  selectedOptionEn String
+  selectedOptionUr String
+
+  correctOptionEn String
+  correctOptionUr String
+
+  isCorrect Boolean @default(false)
+
+  explanationEn String?
+  explanationUr String?
+
+  createdAt DateTime @default(now())
+
+  attempt        QuizAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question       QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  selectedOption QuizOption?  @relation(fields: [selectedOptionId], references: [id], onDelete: SetNull)
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+  @@index([questionId])
+  @@index([selectedOptionId])
+}
+
+model Enrollment {
+  id          String    @id @default(cuid())
+  userId      String
+  subjectId   String
+  enrolledAt  DateTime  @default(now())
+  completed   Boolean   @default(false)
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  progress    Float     @default(0)
+  updatedAt   DateTime  @updatedAt
+
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, subjectId])
+  @@index([userId])
+  @@index([subjectId])
+}
+
+model UserProgress {
+  id           String    @id @default(cuid())
+  userId       String
+  lessonId     String
+  completed    Boolean   @default(false)
+  completedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  lastOpenedAt DateTime?
+  percentage   Float     @default(0)
+  timeSpent    Int       @default(0)
+
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@index([userId])
+  @@index([lessonId])
+}
+
+model DailyGoal {
+  id               String   @id @default(cuid())
+  userId           String
+  date             DateTime
+  targetLessons    Int      @default(1)
+  completedLessons Int      @default(0)
+  targetXP         Int      @default(100)
+  earnedXP         Int      @default(0)
+  completed        Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId])
+}
+
+model Achievement {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String
+  icon        String
+  xpReward    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users UserAchievement[]
+}
+
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime @default(now())
+
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@index([userId])
+  @@index([achievementId])
+}
+
+model Note {
+  id        String   @id @default(cuid())
+  userId    String
+  lessonId  String
+  content   String
+  color     String   @default("yellow")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([lessonId])
+  @@index([userId, lessonId])
+}
+
+model Annotation {
+  id        String   @id @default(cuid())
+  userId    String
+  lessonId  String
+  mode      String
+  color     String
+  size      Float
+  opacity   Float
+  points    Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([lessonId])
+  @@index([userId, lessonId])
+}
+
+enum UserRole {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+enum ContentBlockType {
+  HERO
+  OBJECTIVES
+  THEORY
+  DEFINITION
+  IMAGE
+  EXAMPLE
+  ACTIVITY
+  QUIZ
+  SIMULATION
+  SUMMARY
+  HOMEWORK
+  VIDEO
+  CODE
+  FORMULA
+  TABLE
+}
+
+enum QuizQuestionType {
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  FILL_IN_THE_BLANK
+  SHORT_ANSWER
+  MATCHING
+}
+
+
+===== FILE: app\api\progress\complete\route.ts =====
+
+import { NextResponse } from "next/server";
+
+import { auth } from "@/auth";
+import { completeLesson } from "@/lib/lesson-completion";
+import { prisma } from "@/lib/prisma";
+
+export async function POST(request: Request) {
+  try {
+    /* =========================================================
+       1. AUTHENTICATION
+       ========================================================= */
+
+    const session = await auth();
+
+    if (!session?.user?.email) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Unauthorized",
+        },
+        {
+          status: 401,
+        }
+      );
+    }
+
+    /* =========================================================
+       2. REQUEST BODY
+       ========================================================= */
+
+    let body: unknown;
+
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Invalid JSON body.",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    if (
+      typeof body !== "object" ||
+      body === null
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Invalid request body.",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    const {
+      lessonSlug: rawLessonSlug,
+      unitSlug: rawUnitSlug,
+    } = body as {
+      lessonSlug?: unknown;
+      unitSlug?: unknown;
+    };
+
+    const lessonSlug =
+      typeof rawLessonSlug === "string"
+        ? rawLessonSlug.trim().toLowerCase()
+        : "";
+
+    const unitSlug =
+      typeof rawUnitSlug === "string"
+        ? rawUnitSlug.trim().toLowerCase()
+        : "";
+
+    if (!lessonSlug) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Lesson slug required.",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    if (!unitSlug) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Unit slug required.",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    /* =========================================================
+       3. RESOLVE USER
+       ========================================================= */
+
+    const user = await prisma.user.findUnique({
+      where: {
+        email: session.user.email,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!user) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "User not found.",
+        },
+        {
+          status: 404,
+        }
+      );
+    }
+
+    /* =========================================================
+       4. RESOLVE LESSON
+       ========================================================= */
+
+    const lesson = await prisma.lesson.findFirst({
+      where: {
+        slug: lessonSlug,
+        isPublished: true,
+        unit: {
+          slug: unitSlug,
+        },
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!lesson) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Lesson not found or not published.",
+        },
+        {
+          status: 404,
+        }
+      );
+    }
+
+    /* =========================================================
+       5. COMPLETE LESSON
+       ========================================================= */
+
+    const result = await completeLesson(
+      user.id,
+      lesson.id
+    );
+
+    /* =========================================================
+       6. RESPONSE
+       ========================================================= */
+
+    return NextResponse.json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    console.error(
+      "Error updating lesson progress:",
+      error
+    );
+
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Internal server error.";
+
+    if (
+      message ===
+      "Lesson is locked. Complete the previous lesson first."
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: message,
+        },
+        {
+          status: 403,
+        }
+      );
+    }
+
+    if (
+      message ===
+        "Lesson not found or not published." ||
+      message === "User not found."
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: message,
+        },
+        {
+          status: 404,
+        }
+      );
+    }
+
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Internal server error.",
+      },
+      {
+        status: 500,
+      }
+    );
+  }
+}
+
+
+===== FILE: app\api\progress\route.ts =====
+
+import { NextResponse } from "next/server";
+
+import { auth } from "@/auth";
+import { completeLesson } from "@/lib/lesson-completion";
+import { prisma } from "@/lib/prisma";
+
+export async function POST(request: Request) {
+  try {
+    /* =========================================================
+       1. AUTHENTICATION
+       ========================================================= */
+
+    const session = await auth();
+
+    if (!session?.user?.email) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Unauthorized",
+        },
+        {
+          status: 401,
+        }
+      );
+    }
+
+    /* =========================================================
+       2. REQUEST BODY
+       ========================================================= */
+
+    let body: unknown;
+
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Invalid JSON body.",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    if (
+      typeof body !== "object" ||
+      body === null
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Invalid request body.",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    const {
+      lessonSlug: rawLessonSlug,
+      unitSlug: rawUnitSlug,
+    } = body as {
+      lessonSlug?: unknown;
+      unitSlug?: unknown;
+    };
+
+    const lessonSlug =
+      typeof rawLessonSlug === "string"
+        ? rawLessonSlug.trim().toLowerCase()
+        : "";
+
+    const unitSlug =
+      typeof rawUnitSlug === "string"
+        ? rawUnitSlug.trim().toLowerCase()
+        : "";
+
+    if (!lessonSlug) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Lesson slug required.",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    if (!unitSlug) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Unit slug required.",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    /* =========================================================
+       3. RESOLVE USER
+       ========================================================= */
+
+    const user = await prisma.user.findUnique({
+      where: {
+        email: session.user.email,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!user) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "User not found.",
+        },
+        {
+          status: 404,
+        }
+      );
+    }
+
+    /* =========================================================
+       4. RESOLVE LESSON
+       ========================================================= */
+
+    const lesson = await prisma.lesson.findFirst({
+      where: {
+        slug: lessonSlug,
+        isPublished: true,
+        unit: {
+          slug: unitSlug,
+        },
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!lesson) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "Lesson not found or not published.",
+        },
+        {
+          status: 404,
+        }
+      );
+    }
+
+    /* =========================================================
+       5. COMPLETE LESSON
+       ========================================================= */
+
+    const result = await completeLesson(
+      user.id,
+      lesson.id
+    );
+
+    /* =========================================================
+       6. RESPONSE
+       ========================================================= */
+
+    return NextResponse.json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    console.error(
+      "Error updating lesson progress:",
+      error
+    );
+
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Internal server error.";
+
+    if (
+      message ===
+      "Lesson is locked. Complete the previous lesson first."
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: message,
+        },
+        {
+          status: 403,
+        }
+      );
+    }
+
+    if (
+      message ===
+      "Lesson not found or not published." ||
+      message === "User not found."
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: message,
+        },
+        {
+          status: 404,
+        }
+      );
+    }
+
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Internal server error.",
+      },
+      {
+        status: 500,
+      }
+    );
+  }
+}
+
+
+===== FILE: app\api\quiz\submit\route.ts =====
+
+import { NextResponse } from "next/server";
+
+import { auth } from "@/auth";
+import { canAccessLesson } from "@/lib/lesson-access";
+import { completeLesson } from "@/lib/lesson-completion";
+import { prisma } from "@/lib/prisma";
+
+type SubmittedAnswer = {
+  questionId: string;
+  optionId?: string | null;
+};
+
+export async function POST(request: Request) {
+  try {
+    /* =========================================================
+       1. AUTHENTICATION
+       ========================================================= */
+
+    const session = await auth();
+
+    if (!session?.user?.email) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Unauthorized",
+        },
+        {
+          status: 401,
+        }
+      );
+    }
+
+    /* =========================================================
+       2. RESOLVE USER
+       ========================================================= */
+
+    const user = await prisma.user.findUnique({
+      where: {
+        email: session.user.email,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!user) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "User not found.",
+        },
+        {
+          status: 404,
+        }
+      );
+    }
+
+    /* =========================================================
+       3. READ REQUEST BODY
+       ========================================================= */
+
+    let body: unknown;
+
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Invalid JSON body.",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    if (
+      typeof body !== "object" ||
+      body === null
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Invalid request body.",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    const requestBody = body as {
+      quizId?: unknown;
+      answers?: unknown;
+    };
+
+    const quizId =
+      typeof requestBody.quizId === "string"
+        ? requestBody.quizId.trim()
+        : "";
+
+    const answers = Array.isArray(
+      requestBody.answers
+    )
+      ? (requestBody.answers as SubmittedAnswer[])
+      : null;
+
+    if (!quizId) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Quiz ID is required.",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    if (!answers) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Answers must be an array.",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    /* =========================================================
+       4. LOAD QUIZ
+       ========================================================= */
+
+    const quiz = await prisma.quiz.findUnique({
+      where: {
+        id: quizId,
+      },
+
+      select: {
+        id: true,
+        lessonId: true,
+        passingMarks: true,
+
+        questions: {
+          orderBy: {
+            order: "asc",
+          },
+
+          select: {
+            id: true,
+            type: true,
+            questionEn: true,
+            questionUr: true,
+            explanationEn: true,
+            explanationUr: true,
+            order: true,
+
+            options: {
+              select: {
+                id: true,
+                optionEn: true,
+                optionUr: true,
+                isCorrect: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!quiz) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Quiz not found.",
+        },
+        {
+          status: 404,
+        }
+      );
+    }
+
+    /* =========================================================
+       5. CHECK LESSON ACCESS
+       ========================================================= */
+
+    const hasAccess = await canAccessLesson(
+      user.id,
+      quiz.lessonId
+    );
+
+    if (!hasAccess) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "You do not have access to this lesson.",
+        },
+        {
+          status: 403,
+        }
+      );
+    }
+
+    /* =========================================================
+       6. VALIDATE ANSWER FORMAT
+       ========================================================= */
+
+    const seenQuestionIds =
+      new Set<string>();
+
+    for (const answer of answers) {
+      if (
+        !answer ||
+        typeof answer.questionId !== "string"
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Invalid answer data.",
+          },
+          {
+            status: 400,
+          }
+        );
+      }
+
+      if (
+        seenQuestionIds.has(
+          answer.questionId
+        )
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              "Duplicate answer for the same question.",
+          },
+          {
+            status: 400,
+          }
+        );
+      }
+
+      seenQuestionIds.add(
+        answer.questionId
+      );
+    }
+
+    /* =========================================================
+       7. VALIDATE QUESTION IDS
+       ========================================================= */
+
+    const quizQuestionIds =
+      new Set(
+        quiz.questions.map(
+          (question) => question.id
+        )
+      );
+
+    for (const answer of answers) {
+      if (
+        !quizQuestionIds.has(
+          answer.questionId
+        )
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Invalid question ID.",
+          },
+          {
+            status: 400,
+          }
+        );
+      }
+    }
+
+    /* =========================================================
+       8. PREPARE ANSWERS + CALCULATE SCORE
+       ========================================================= */
+
+    let correctAnswers = 0;
+
+    const attemptAnswers =
+      quiz.questions.map(
+        (question) => {
+          const submittedAnswer =
+            answers.find(
+              (answer) =>
+                answer.questionId ===
+                question.id
+            );
+
+          const selectedOptionId =
+            typeof submittedAnswer?.optionId ===
+              "string" &&
+              submittedAnswer.optionId.trim()
+              ? submittedAnswer.optionId.trim()
+              : null;
+
+          /* -----------------------------------------------------
+             Find selected option
+             ----------------------------------------------------- */
+
+          const selectedOption =
+            selectedOptionId
+              ? question.options.find(
+                (option) =>
+                  option.id ===
+                  selectedOptionId
+              )
+              : undefined;
+
+          /* -----------------------------------------------------
+             If option belongs to another question
+             ----------------------------------------------------- */
+
+          if (
+            selectedOptionId &&
+            !selectedOption
+          ) {
+            throw new Error(
+              `Invalid option for question ${question.id}.`
+            );
+          }
+
+          /* -----------------------------------------------------
+             Find correct option
+             ----------------------------------------------------- */
+
+          const correctOption =
+            question.options.find(
+              (option) =>
+                option.isCorrect
+            );
+
+          /* -----------------------------------------------------
+             Calculate correctness
+             ----------------------------------------------------- */
+
+          const isCorrect = Boolean(
+            selectedOption &&
+            correctOption &&
+            selectedOption.id ===
+            correctOption.id
+          );
+
+          if (isCorrect) {
+            correctAnswers++;
+          }
+
+          return {
+            attemptQuestionId:
+              question.id,
+
+            questionEn:
+              question.questionEn,
+
+            questionUr:
+              question.questionUr,
+
+            selectedOptionId,
+
+            selectedOptionEn:
+              selectedOption?.optionEn ??
+              "",
+
+            selectedOptionUr:
+              selectedOption?.optionUr ??
+              "",
+
+            correctOptionEn:
+              correctOption?.optionEn ??
+              "",
+
+            correctOptionUr:
+              correctOption?.optionUr ??
+              "",
+
+            isCorrect,
+
+            explanationEn:
+              question.explanationEn,
+
+            explanationUr:
+              question.explanationUr,
+          };
+        }
+      );
+
+    /* =========================================================
+       9. CALCULATE RESULT
+       ========================================================= */
+
+    const totalQuestions =
+      quiz.questions.length;
+
+    const score =
+      totalQuestions > 0
+        ? Math.round(
+          (correctAnswers /
+            totalQuestions) *
+          100
+        )
+        : 0;
+
+    const passed =
+      score >= quiz.passingMarks;
+
+    /* =========================================================
+       10. SAVE ATTEMPT + ANSWERS
+       ========================================================= */
+
+    const attempt =
+      await prisma.$transaction(
+        async (tx) => {
+          const createdAttempt =
+            await tx.quizAttempt.create({
+              data: {
+                userId: user.id,
+                quizId: quiz.id,
+                correctAnswers,
+                totalQuestions,
+                score,
+                passed,
+              },
+            });
+
+          await tx.quizAttemptAnswer.createMany(
+            {
+              data: attemptAnswers.map(
+                (answer) => ({
+                  attemptId:
+                    createdAttempt.id,
+
+                  questionId:
+                    answer.attemptQuestionId,
+
+                  selectedOptionId:
+                    answer.selectedOptionId,
+
+                  questionEn:
+                    answer.questionEn,
+
+                  questionUr:
+                    answer.questionUr,
+
+                  selectedOptionEn:
+                    answer.selectedOptionEn,
+
+                  selectedOptionUr:
+                    answer.selectedOptionUr,
+
+                  correctOptionEn:
+                    answer.correctOptionEn,
+
+                  correctOptionUr:
+                    answer.correctOptionUr,
+
+                  isCorrect:
+                    answer.isCorrect,
+
+                  explanationEn:
+                    answer.explanationEn,
+
+                  explanationUr:
+                    answer.explanationUr,
+                })
+              ),
+            }
+          );
+
+          return createdAttempt;
+        }
+      );
+
+    /* =========================================================
+       11. COMPLETE LESSON IF QUIZ PASSED
+       ========================================================= */
+
+    let lessonCompletion = null;
+
+    if (passed) {
+      lessonCompletion =
+        await completeLesson(
+          user.id,
+          quiz.lessonId
+        );
+    }
+
+    /* =========================================================
+       12. RESPONSE
+       ========================================================= */
+
+    return NextResponse.json(
+      {
+        success: true,
+
+        data: {
+          /* Quiz result */
+          attemptId: attempt.id,
+          correctAnswers,
+          totalQuestions,
+          score,
+          passed,
+          passingMarks:
+            quiz.passingMarks,
+
+          /* Lesson completion */
+          lessonCompleted:
+            lessonCompletion?.firstCompletion ??
+            false,
+
+          /* XP */
+          xpAwarded:
+            lessonCompletion?.xpAwarded ??
+            0,
+
+          totalXP:
+            lessonCompletion?.totalXP ??
+            null,
+
+          /* Level */
+          currentLevel:
+            lessonCompletion?.currentLevel ??
+            null,
+
+          levelUp:
+            lessonCompletion?.levelUp ??
+            false,
+
+          /* Achievements */
+          newlyUnlocked:
+            lessonCompletion?.newlyUnlocked ??
+            [],
+        },
+      },
+      {
+        status: 200,
+      }
+    );
+  } catch (error) {
+    console.error(
+      "Quiz submit error:",
+      error
+    );
+
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to submit quiz.",
+      },
+      {
+        status: 500,
+      }
+    );
+  }
+}
+
+
+===== FILE: app\api\lessons\[id]\quiz\route.ts =====
+
+import { NextResponse } from "next/server";
+
+import { auth } from "@/auth";
+import { canAccessLesson } from "@/lib/lesson-access";
+import { prisma } from "@/lib/prisma";
+
+type RouteContext = {
+  params: Promise<{
+    id: string;
+  }>;
+};
+
+/*
+ * =========================================================
+ * GET /api/lessons/[id]/quiz
+ * =========================================================
+ *
+ * Returns the quiz for an accessible published lesson.
+ *
+ * IMPORTANT:
+ * `isCorrect` is intentionally NOT selected.
+ * Correct answers must remain server-side.
+ */
+export async function GET(
+  _request: Request,
+  { params }: RouteContext
+) {
+  try {
+    /* =======================================================
+       AUTHENTICATION
+       ======================================================= */
+
+    const session = await auth();
+
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Unauthorized.",
+        },
+        {
+          status: 401,
+        }
+      );
+    }
+
+    /* =======================================================
+       PARAMETER
+       ======================================================= */
+
+    const { id } = await params;
+
+    const lessonId = id?.trim();
+
+    if (!lessonId) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Lesson ID is required.",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    /* =======================================================
+       LESSON
+       ======================================================= */
+
+    const lesson =
+      await prisma.lesson.findUnique({
+        where: {
+          id: lessonId,
+        },
+        select: {
+          id: true,
+          isPublished: true,
+        },
+      });
+
+    if (!lesson || !lesson.isPublished) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "Lesson not found or not published.",
+        },
+        {
+          status: 404,
+        }
+      );
+    }
+
+    /* =======================================================
+       LESSON ACCESS
+       ======================================================= */
+
+    const hasAccess =
+      await canAccessLesson(
+        session.user.id,
+        lesson.id
+      );
+
+    if (!hasAccess) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "Lesson is locked. Complete the previous lesson first.",
+        },
+        {
+          status: 403,
+        }
+      );
+    }
+
+    /* =======================================================
+       QUIZ
+       ======================================================= */
+
+    const quiz =
+      await prisma.quiz.findUnique({
+        where: {
+          lessonId: lesson.id,
+        },
+
+        select: {
+          id: true,
+          lessonId: true,
+          titleEn: true,
+          titleUr: true,
+          passingMarks: true,
+
+          questions: {
+            orderBy: {
+              order: "asc",
+            },
+
+            select: {
+              id: true,
+              type: true,
+              questionEn: true,
+              questionUr: true,
+              explanationEn: true,
+              explanationUr: true,
+              order: true,
+
+              options: {
+                orderBy: {
+                  id: "asc",
+                },
+
+                select: {
+                  id: true,
+                  optionEn: true,
+                  optionUr: true,
+                },
+              },
+            },
+          },
+        },
+      });
+
+    if (!quiz) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Quiz not found.",
+        },
+        {
+          status: 404,
+        }
+      );
+    }
+
+    /* =======================================================
+       RESPONSE
+       ======================================================= */
+
+    return NextResponse.json({
+      success: true,
+      data: quiz,
+    });
+  } catch (error) {
+    console.error(
+      "GET /api/lessons/[id]/quiz error:",
+      error
+    );
+
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Failed to load quiz.",
+      },
+      {
+        status: 500,
+      }
+    );
+  }
+}
+
+
+===== FILE: app\components\lesson\LessonCompleteButton.tsx =====
+
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+interface LessonCompleteButtonProps {
+  lessonSlug: string;
+  unitSlug: string;
+}
+
+export default function LessonCompleteButton({
+  lessonSlug,
+  unitSlug,
+}: LessonCompleteButtonProps) {
+  const router = useRouter();
+
+  const [loading, setLoading] = useState(false);
+  const [completed, setCompleted] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function handleComplete() {
+    if (loading || completed) {
+      return;
+    }
+
+    setLoading(true);
+    setMessage("");
+
+    try {
+      const response = await fetch("/api/progress", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          lessonSlug,
+          unitSlug,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        setMessage(
+          result?.error ||
+          "Unable to complete the lesson. Please try again."
+        );
+        return;
+      }
+
+      setCompleted(true);
+
+      const xpAwarded =
+        result?.data?.xpAwarded ?? 0;
+
+      if (xpAwarded > 0) {
+        setMessage(
+          `Lesson completed! +${xpAwarded} XP earned.`
+        );
+      } else {
+        setMessage(
+          "Lesson already completed."
+        );
+      }
+
+      router.refresh();
+    } catch (error) {
+      console.error(
+        "Lesson completion error:",
+        error
+      );
+
+      setMessage(
+        "Unable to complete the lesson. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="mt-12 flex flex-col items-center gap-4">
+      <button
+        type="button"
+        onClick={handleComplete}
+        disabled={loading || completed}
+        className="rounded-xl bg-lime-400 px-8 py-4 font-semibold text-slate-950 shadow-lg transition hover:bg-lime-300 focus:outline-none focus:ring-2 focus:ring-lime-400 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {loading
+          ? "Completing..."
+          : completed
+            ? "Lesson Completed ?"
+            : "Complete Lesson"}
+      </button>
+
+      {message && (
+        <p
+          role="status"
+          aria-live="polite"
+          className={
+            message.includes("Unable")
+              ? "text-sm text-red-400"
+              : "text-sm font-medium text-lime-300"
+          }
+        >
+          {message}
+        </p>
+      )}
+    </div>
+  );
+}
+
+
+===== FILE: app\components\lesson\QuizBlock.tsx =====
+
+"use client";
+
+import { useLanguage } from "@/app/LanguageProvider";
+import type { LessonContentBlock } from "@/types/contentBlock";
+
+interface QuizBlockProps {
+  block: LessonContentBlock;
+}
+
+export default function QuizBlock({
+  block,
+}: QuizBlockProps) {
+  const { language } = useLanguage();
+
+  return (
+    <section className="rounded-2xl border border-purple-200 bg-purple-50 p-6 shadow-sm">
+      <p className="text-sm font-semibold uppercase tracking-wider text-purple-600">
+        Quiz
+      </p>
+
+      <h3 className="mt-1 text-2xl font-bold text-purple-950">
+        {block.title[language]}
+      </h3>
+
+      <div className="mt-4 rounded-xl bg-white p-5 shadow-sm">
+        <p className="whitespace-pre-wrap leading-8 text-slate-700">
+          {block.content[language]}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+
+===== FILE: app\units\[id]\UnitContent.tsx =====
+
+"use client";
+
+import Link from "next/link";
+
+import { useLanguage } from "@/app/LanguageProvider";
+
+type LessonProgress = {
+  completed: boolean;
+  percentage: number;
+  lastOpenedAt: string | null;
+};
+
+type Lesson = {
+  id: string;
+  slug: string;
+  order: number;
+  titleEn: string;
+  titleUr: string;
+  descriptionEn: string | null;
+  descriptionUr: string | null;
+  estimatedMinutes: number;
+  isPublished: boolean;
+  xpReward: number;
+
+  progress: LessonProgress;
+  unlocked: boolean;
+  current: boolean;
+};
+
+type Unit = {
+  id: string;
+  slug: string;
+  order: number;
+
+  titleEn: string;
+  titleUr: string;
+
+  descriptionEn: string | null;
+  descriptionUr: string | null;
+
+  level: {
+    id: string;
+    slug: string;
+    titleEn: string;
+    titleUr: string;
+
+    subject: {
+      id: string;
+      slug: string;
+      nameEn: string;
+      nameUr: string;
+      icon: string | null;
+      color: string | null;
+    };
+  };
+
+  lessons: Lesson[];
+
+  progress: {
+    completedLessons: number;
+    totalLessons: number;
+    percentage: number;
+  };
+
+  currentLesson: {
+    id: string;
+    slug: string;
+    titleEn: string;
+    titleUr: string;
+  } | null;
+
+  authenticated: boolean;
+};
+
+type Props = {
+  unit: Unit;
+};
+
+export default function UnitContent({ unit }: Props) {
+  const { language } = useLanguage();
+
+  const isUrdu = language === "ur";
+
+  const unitTitle = isUrdu
+    ? unit.titleUr
+    : unit.titleEn;
+
+  const unitDescription = isUrdu
+    ? unit.descriptionUr
+    : unit.descriptionEn;
+
+  const completedLessons =
+    unit.progress.completedLessons;
+
+  const totalLessons =
+    unit.progress.totalLessons;
+
+  const percentage =
+    unit.progress.percentage;
+
+  const subjectSlug = unit.level.subject.slug;
+  const levelSlug = unit.level.slug;
+  const unitSlug = unit.slug;
+
+  return (
+    <main
+      dir={isUrdu ? "rtl" : "ltr"}
+      className="min-h-screen bg-[#0d1f0a] py-16"
+    >
+      <div className="mx-auto max-w-5xl px-6">
+
+        {/* =====================================================
+            BREADCRUMB
+        ===================================================== */}
+
+        <nav className="mb-8 text-sm text-slate-400">
+          <Link
+            href="/courses"
+            className="transition hover:text-white"
+          >
+            {isUrdu ? "?????" : "Courses"}
+          </Link>
+
+          <span className="mx-2">/</span>
+
+          <Link
+            href={`/courses/${subjectSlug}`}
+            className="transition hover:text-white"
+          >
+            {isUrdu
+              ? unit.level.subject.nameUr
+              : unit.level.subject.nameEn}
+          </Link>
+
+          <span className="mx-2">/</span>
+
+          <Link
+            href={`/courses/${subjectSlug}/${levelSlug}`}
+            className="transition hover:text-white"
+          >
+            {isUrdu
+              ? unit.level.titleUr
+              : unit.level.titleEn}
+          </Link>
+
+          <span className="mx-2">/</span>
+
+          <span className="text-slate-300">
+            {unitTitle}
+          </span>
+        </nav>
+
+        {/* =====================================================
+            HEADER
+        ===================================================== */}
+
+        <section className="mb-10 rounded-3xl border border-slate-700 bg-slate-900 p-8 shadow-xl">
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+
+            <div>
+              <div className="mb-3 flex items-center gap-3">
+                {unit.level.subject.icon && (
+                  <span className="text-3xl">
+                    {unit.level.subject.icon}
+                  </span>
+                )}
+
+                <span className="text-sm font-semibold text-blue-400">
+                  {isUrdu
+                    ? unit.level.titleUr
+                    : unit.level.titleEn}
+                </span>
+              </div>
+
+              <h1 className="text-4xl font-bold text-white">
+                {unitTitle}
+              </h1>
+
+              {unitDescription && (
+                <p className="mt-4 max-w-3xl leading-7 text-slate-400">
+                  {unitDescription}
+                </p>
+              )}
+            </div>
+
+            {/* Progress */}
+
+            <div className="min-w-[180px] rounded-2xl border border-slate-700 bg-slate-800 p-5">
+              <p className="text-sm text-slate-400">
+                {isUrdu
+                  ? "???? ?? ??? ???"
+                  : "Unit Progress"}
+              </p>
+
+              <p className="mt-2 text-3xl font-bold text-white">
+                {percentage}%
+              </p>
+
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-700">
+                <div
+                  className="h-full rounded-full bg-blue-600 transition-all"
+                  style={{
+                    width: `${Math.min(
+                      Math.max(percentage, 0),
+                      100
+                    )}%`,
+                  }}
+                />
+              </div>
+
+              <p className="mt-2 text-xs text-slate-400">
+                {completedLessons} / {totalLessons}{" "}
+                {isUrdu
+                  ? "????? ????"
+                  : "lessons completed"}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* =====================================================
+            LESSONS
+        ===================================================== */}
+
+        <section>
+          <div className="mb-6">
+            <h2 className="text-2xl font-bold text-white">
+              {isUrdu
+                ? "???? ?? ?????"
+                : "Unit Lessons"}
+            </h2>
+
+            <p className="mt-2 text-slate-400">
+              {isUrdu
+                ? "????? ????? ??? ???? ?????"
+                : "Complete the lessons in sequence."}
+            </p>
+          </div>
+
+          {unit.lessons.length > 0 ? (
+            <div className="space-y-5">
+              {unit.lessons.map(
+                (lesson, index) => {
+                  const lessonTitle = isUrdu
+                    ? lesson.titleUr
+                    : lesson.titleEn;
+
+                  const lessonDescription =
+                    isUrdu
+                      ? lesson.descriptionUr
+                      : lesson.descriptionEn;
+
+                  const lessonHref =
+                    `/courses/${subjectSlug}/${levelSlug}/${unitSlug}/${lesson.slug}`;
+
+                  return (
+                    <article
+                      key={lesson.id}
+                      className={`rounded-2xl border p-6 shadow-sm transition ${lesson.progress.completed
+                        ? "border-green-700 bg-green-950/40"
+                        : lesson.current
+                          ? "border-blue-600 bg-blue-950/40 shadow-md"
+                          : lesson.unlocked
+                            ? "border-slate-700 bg-slate-900 hover:border-slate-500"
+                            : "border-slate-800 bg-slate-950 opacity-70"
+                        }`}
+                    >
+                      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+
+                        {/* Lesson information */}
+
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-3">
+                            <span
+                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${lesson.progress.completed
+                                ? "bg-green-600 text-white"
+                                : lesson.current
+                                  ? "bg-blue-600 text-white"
+                                  : lesson.unlocked
+                                    ? "bg-slate-700 text-slate-200"
+                                    : "bg-slate-800 text-slate-500"
+                                }`}
+                            >
+                              {index + 1}
+                            </span>
+
+                            <div className="min-w-0">
+                              <h3 className="text-xl font-bold text-white">
+                                {lessonTitle}
+                              </h3>
+
+                              {lesson.current &&
+                                !lesson.progress.completed && (
+                                  <p className="mt-1 text-sm font-semibold text-blue-400">
+                                    {isUrdu
+                                      ? "?????? ???"
+                                      : "Current Lesson"}
+                                  </p>
+                                )}
+
+                              {lesson.progress.completed && (
+                                <p className="mt-1 text-sm font-semibold text-green-400">
+                                  {isUrdu
+                                    ? "????"
+                                    : "Completed"}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          {lessonDescription && (
+                            <p className="mt-4 text-slate-400">
+                              {lessonDescription}
+                            </p>
+                          )}
+
+                          <div className="mt-4 flex flex-wrap gap-4 text-sm text-slate-400">
+                            <span>
+                              {lesson.estimatedMinutes}{" "}
+                              {isUrdu
+                                ? "???"
+                                : "min"}
+                            </span>
+
+                            <span>
+                              +{lesson.xpReward} XP
+                            </span>
+
+                            {lesson.progress.percentage > 0 && (
+                              <span>
+                                {lesson.progress.percentage}%
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Lesson progress */}
+
+                          {lesson.progress.percentage > 0 &&
+                            !lesson.progress.completed && (
+                              <div className="mt-4 max-w-md">
+                                <div className="h-2 overflow-hidden rounded-full bg-slate-700">
+                                  <div
+                                    className="h-full rounded-full bg-blue-600"
+                                    style={{
+                                      width: `${Math.min(
+                                        Math.max(
+                                          lesson.progress.percentage,
+                                          0
+                                        ),
+                                        100
+                                      )}%`,
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                            )}
+                        </div>
+
+                        {/* Action */}
+
+                        {lesson.progress.completed ? (
+                          <Link
+                            href={lessonHref}
+                            className="inline-flex shrink-0 items-center justify-center rounded-lg border border-green-600 bg-green-950 px-5 py-2.5 font-semibold text-green-400 transition hover:bg-green-900"
+                          >
+                            {isUrdu
+                              ? "?????? ??????"
+                              : "Review Lesson"}
+                          </Link>
+                        ) : lesson.unlocked ? (
+                          <Link
+                            href={lessonHref}
+                            className={`inline-flex shrink-0 items-center justify-center rounded-lg px-5 py-2.5 font-semibold text-white transition ${lesson.current
+                              ? "bg-blue-600 hover:bg-blue-700"
+                              : "bg-slate-700 hover:bg-slate-600"
+                              }`}
+                          >
+                            {lesson.current
+                              ? isUrdu
+                                ? "???? ?????"
+                                : "Continue"
+                              : isUrdu
+                                ? "??? ??????"
+                                : "Open Lesson"}
+                          </Link>
+                        ) : (
+                          <span className="inline-flex shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 px-5 py-2.5 font-semibold text-slate-500">
+                            {isUrdu
+                              ? "????"
+                              : "Locked"}
+                          </span>
+                        )}
+                      </div>
+                    </article>
+                  );
+                }
+              )}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-900 p-10 text-center">
+              <p className="text-slate-400">
+                {isUrdu
+                  ? "?? ???? ??? ???? ???? ??? ????? ?????"
+                  : "No lessons found in this unit."}
+              </p>
+            </div>
+          )}
+        </section>
+
+        {/* =====================================================
+            CURRENT LESSON
+        ===================================================== */}
+
+        {unit.currentLesson && (
+          <section className="mt-10 rounded-2xl border border-blue-800 bg-blue-950/40 p-6">
+            <p className="text-sm font-semibold text-blue-400">
+              {isUrdu
+                ? "???? ????? ?? ??? ????? ????"
+                : "Recommended Next"}
+            </p>
+
+            <h2 className="mt-2 text-xl font-bold text-white">
+              {isUrdu
+                ? unit.currentLesson.titleUr
+                : unit.currentLesson.titleEn}
+            </h2>
+
+            <Link
+              href={`/courses/${subjectSlug}/${levelSlug}/${unitSlug}/${unit.currentLesson.slug}`}
+              className="mt-4 inline-flex rounded-lg bg-blue-600 px-5 py-2.5 font-semibold text-white transition hover:bg-blue-700"
+            >
+              {isUrdu
+                ? "???? ?????"
+                : "Continue Learning"}
+            </Link>
+          </section>
+        )}
+      </div>
+    </main>
+  );
+}

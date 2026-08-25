@@ -1,7 +1,6 @@
 ﻿"use client";
 
 import { useLanguage } from "@/app/LanguageProvider";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 type Props = {
@@ -16,14 +15,10 @@ export default function CompleteLessonButton({
   completed: initialCompleted = false,
 }: Props) {
   const { language } = useLanguage();
-  const router = useRouter();
 
+  const [loading, setLoading] = useState(false);
   const [completed, setCompleted] =
     useState(initialCompleted);
-
-  const [loading, setLoading] =
-    useState(false);
-
   const [error, setError] =
     useState<string | null>(null);
 
@@ -38,30 +33,40 @@ export default function CompleteLessonButton({
       setLoading(true);
       setError(null);
 
-      const response = await fetch("/api/progress", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          lessonSlug,
-          unitSlug,
-        }),
-      });
+      const response = await fetch(
+        "/api/progress/complete",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            lessonSlug,
+            unitSlug,
+          }),
+        }
+      );
+
+      const contentType =
+        response.headers.get("content-type") || "";
+
+      if (!contentType.includes("application/json")) {
+        throw new Error(
+          `Server returned an invalid response (${response.status}).`
+        );
+      }
 
       const data = await response.json();
 
       if (!response.ok || !data.success) {
         throw new Error(
-          data?.error ||
-          data?.message ||
-          "Failed to complete lesson"
+          data.error ||
+          data.message ||
+          "Failed to complete lesson."
         );
       }
 
       setCompleted(true);
-
-      router.refresh();
     } catch (error) {
       console.error(
         "Complete lesson error:",
@@ -70,8 +75,10 @@ export default function CompleteLessonButton({
 
       setError(
         isUrdu
-          ? "سبق مکمل نہیں ہو سکا۔ براہ کرم دوبارہ کوشش کریں۔"
-          : "Unable to complete the lesson. Please try again."
+          ? "سبق مکمل نہیں ہو سکا۔"
+          : error instanceof Error
+            ? error.message
+            : "Failed to complete lesson."
       );
     } finally {
       setLoading(false);
@@ -79,89 +86,40 @@ export default function CompleteLessonButton({
   }
 
   return (
-    <div
-      dir={isUrdu ? "rtl" : "ltr"}
-      className="space-y-3"
-    >
+    <div className="space-y-3">
       <button
         type="button"
         onClick={completeLesson}
         disabled={completed || loading}
-        aria-busy={loading}
-        className={`
-          inline-flex
-          min-h-14
-          w-full
-          items-center
-          justify-center
-          gap-2
-          rounded-xl
-          px-6
-          py-4
-          text-sm
-          font-semibold
-          transition-all
-          duration-200
-          focus-visible:outline-none
-          focus-visible:ring-2
-          focus-visible:ring-[var(--ibr-lime-500)]
-          focus-visible:ring-offset-2
-          focus-visible:ring-offset-[var(--background)]
-          disabled:cursor-not-allowed
-          disabled:opacity-60
-
-          ${completed
-            ? `
-                cursor-default
-                bg-[var(--ibr-success)]
-                text-white
-              `
-            : loading
-              ? `
-                  cursor-wait
-                  bg-[var(--border-strong)]
-                  text-[var(--muted)]
-                `
-              : `
-                  bg-[var(--ibr-forest-800)]
-                  text-white
-                  shadow-[var(--shadow-soft)]
-                  hover:-translate-y-0.5
-                  hover:bg-[var(--ibr-forest-700)]
-                  dark:bg-[var(--ibr-lime-500)]
-                  dark:text-[var(--ibr-forest-950)]
-                  dark:hover:bg-[var(--ibr-lime-400)]
-                `
-          }
-        `}
+        className={`w-full rounded-full px-6 py-4 font-semibold text-white transition ${completed
+          ? "cursor-default bg-green-600"
+          : "bg-blue-600 hover:bg-blue-700"
+          } disabled:opacity-70`}
       >
         {loading
           ? isUrdu
-            ? "مکمل کیا جا رہا ہے..."
-            : "Completing..."
+            ? "محفوظ ہو رہا ہے..."
+            : "Saving..."
           : completed
             ? isUrdu
-              ? "✓ سبق مکمل ہو گیا"
+              ? "✓ سبق مکمل"
               : "✓ Lesson Completed"
             : isUrdu
               ? "سبق مکمل کریں"
               : "Complete Lesson"}
       </button>
 
-      {completed && (
-        <p className="text-center text-sm font-medium text-[var(--ibr-success)]">
-          {isUrdu
-            ? "آپ کی پیش رفت محفوظ کر دی گئی ہے۔"
-            : "Your progress has been saved."}
+      {error && (
+        <p className="text-center text-sm text-red-600">
+          {error}
         </p>
       )}
 
-      {error && (
-        <p
-          role="alert"
-          className="text-center text-sm font-medium text-[var(--ibr-danger)]"
-        >
-          {error}
+      {completed && !error && (
+        <p className="text-center text-sm text-green-600">
+          {isUrdu
+            ? "آپ کی پیش رفت محفوظ ہو گئی ہے۔"
+            : "Your progress has been saved."}
         </p>
       )}
     </div>

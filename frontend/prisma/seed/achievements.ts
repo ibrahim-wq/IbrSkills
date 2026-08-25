@@ -41,20 +41,25 @@ export async function seedAchievements() {
 
   for (const achievement of achievements) {
     await prisma.achievement.upsert({
-      where: { slug: achievement.slug },
-      update: achievement,
+      where: {
+        slug: achievement.slug,
+      },
+
+      update: {
+        title: achievement.title,
+        description: achievement.description,
+        icon: achievement.icon,
+        xpReward: achievement.xpReward,
+      },
+
       create: achievement,
     });
   }
 
-  console.log("✅ Achievements Seeded");
+  console.log("✅ Achievements Seeded Successfully");
 }
 
-seedAchievements()
-  .catch((e) => {
-    console.error("❌ Seeding Error:", e);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+seedAchievements().catch((error) => {
+  console.error("❌ Achievement seed failed:", error);
+  process.exit(1);
+});

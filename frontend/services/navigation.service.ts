@@ -5,28 +5,34 @@ import { prisma } from "@/lib/prisma";
  * FIND CURRENT LESSON
  * =========================================================
  *
- * lessonSlug = URL lesson slug
- * unitSlug   = URL unit slug
+ * lessonSlug = lesson URL slug
+ * unitRef    = unit slug OR unit ID
  *
- * Example:
+ * Supports both:
  *
- * /courses/mathematics/stage-1/numbers/number-names
+ * /courses/mathematics/beginner/numbers/what-are-numbers
  *
- * lessonSlug = "number-names"
- * unitSlug   = "numbers"
+ * and internal database IDs.
  */
 async function getCurrentLesson(
   lessonSlug: string,
-  unitSlug?: string
+  unitRef?: string
 ) {
   return prisma.lesson.findFirst({
     where: {
       slug: lessonSlug,
 
-      ...(unitSlug
+      ...(unitRef
         ? {
           unit: {
-            slug: unitSlug,
+            OR: [
+              {
+                slug: unitRef,
+              },
+              {
+                id: unitRef,
+              },
+            ],
           },
         }
         : {}),
@@ -51,11 +57,11 @@ async function getCurrentLesson(
  */
 export async function getPreviousLesson(
   lessonSlug: string,
-  unitSlug?: string
+  unitRef?: string
 ) {
   const currentLesson = await getCurrentLesson(
     lessonSlug,
-    unitSlug
+    unitRef
   );
 
   if (!currentLesson) {
@@ -92,11 +98,11 @@ export async function getPreviousLesson(
  */
 export async function getNextLesson(
   lessonSlug: string,
-  unitSlug?: string
+  unitRef?: string
 ) {
   const currentLesson = await getCurrentLesson(
     lessonSlug,
-    unitSlug
+    unitRef
   );
 
   if (!currentLesson) {
@@ -130,21 +136,40 @@ export async function getNextLesson(
  * =========================================================
  * GET ALL LESSONS IN CURRENT UNIT
  * =========================================================
+ *
+ * unitRef = unit slug OR unit ID
+ * levelRef = optional level slug OR level ID
  */
 export async function getUnitLessons(
-  unitSlug: string,
-  levelId?: string
+  unitRef: string,
+  levelRef?: string
 ) {
   return prisma.lesson.findMany({
     where: {
       isPublished: true,
 
       unit: {
-        slug: unitSlug,
+        OR: [
+          {
+            slug: unitRef,
+          },
+          {
+            id: unitRef,
+          },
+        ],
 
-        ...(levelId
+        ...(levelRef
           ? {
-            levelId,
+            level: {
+              OR: [
+                {
+                  slug: levelRef,
+                },
+                {
+                  id: levelRef,
+                },
+              ],
+            },
           }
           : {}),
       },

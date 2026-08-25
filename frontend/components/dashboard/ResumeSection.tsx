@@ -10,10 +10,24 @@ type Props = {
   lesson:
   | {
     id: string;
+    slug: string;
     titleEn: string;
     titleUr: string;
+
+    unit: {
+      slug: string;
+
+      level: {
+        slug: string;
+
+        subject: {
+          slug: string;
+        };
+      };
+    };
   }
   | null;
+
   completedLessons: number;
   totalLessons: number;
 };
@@ -28,8 +42,34 @@ export default function ResumeSection({
   const isUrdu = language === "ur";
 
   const hasStarted = completedLessons > 0;
+
   const isLearningComplete =
-    totalLessons > 0 && completedLessons >= totalLessons;
+    totalLessons > 0 &&
+    completedLessons >= totalLessons;
+
+  /*
+   * =========================================================
+   * RESUME URL
+   * =========================================================
+   *
+   * Example:
+   *
+   * /courses/mathematics/beginner/numbers/what-are-numbers
+   *
+   * This follows the V1 course hierarchy:
+   *
+   * Subject
+   *   ↓
+   * Level
+   *   ↓
+   * Unit
+   *   ↓
+   * Lesson
+   */
+
+  const lessonHref = lesson
+    ? `/courses/${lesson.unit.level.subject.slug}/${lesson.unit.level.slug}/${lesson.unit.slug}/${lesson.slug}`
+    : null;
 
   return (
     <Card>
@@ -37,9 +77,15 @@ export default function ResumeSection({
         dir={isUrdu ? "rtl" : "ltr"}
         className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between"
       >
+        {/* =====================================================
+            TEXT
+        ===================================================== */}
+
         <div>
           <h2 className="text-2xl font-bold text-slate-900">
-            {isUrdu ? "پڑھائی جاری رکھیں" : "Resume Learning"}
+            {isUrdu
+              ? "پڑھائی جاری رکھیں"
+              : "Resume Learning"}
           </h2>
 
           <p className="mt-2 text-slate-500">
@@ -61,22 +107,32 @@ export default function ResumeSection({
           </p>
         </div>
 
-        {lesson ? (
-          <Link href={`/lessons/${lesson.id}`}>
+        {/* =====================================================
+            ACTION
+        ===================================================== */}
+
+        {lessonHref ? (
+          <Link href={lessonHref}>
             <Button>
-              {isUrdu ? "جاری رکھیں" : "Resume"}
+              {isUrdu
+                ? "جاری رکھیں"
+                : "Resume"}
             </Button>
           </Link>
         ) : isLearningComplete ? (
           <Link href="/subjects">
             <Button>
-              {isUrdu ? "مزید سیکھیں" : "Explore More"}
+              {isUrdu
+                ? "مزید سیکھیں"
+                : "Explore More"}
             </Button>
           </Link>
         ) : (
           <Link href="/subjects">
             <Button>
-              {isUrdu ? "پڑھنا شروع کریں" : "Start Learning"}
+              {isUrdu
+                ? "پڑھنا شروع کریں"
+                : "Start Learning"}
             </Button>
           </Link>
         )}

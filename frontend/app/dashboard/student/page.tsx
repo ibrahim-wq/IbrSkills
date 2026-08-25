@@ -18,7 +18,7 @@ import StreakRewardCard from "@/components/dashboard/StreakRewardCard";
 import StudentStats from "@/components/dashboard/StudentStats";
 import SubjectProgressCard from "@/components/dashboard/SubjectProgressCard";
 import AppLayout from "@/components/layout/AppLayout";
-import { getAchievements } from "@/lib/badge-system";
+import { getUserAchievements } from "@/lib/achievement-service";
 import { getTodayGoal } from "@/lib/dailyGoals";
 import { getStudentDashboard } from "@/lib/dashboard";
 import { getStreakReward } from "@/lib/streak-rewards";
@@ -105,12 +105,22 @@ export default async function StudentDashboard() {
    * =========================================================
    * ACHIEVEMENTS
    * =========================================================
+   *
+   * Database is the single source of truth.
+   *
+   * Achievement
+   *      +
+   * UserAchievement
+   *      ↓
+   * getUserAchievements()
+   *
+   * No hard-coded badge system is used here.
+   *
+   * =========================================================
    */
 
-  const achievements = getAchievements(
-    progress.completedLessons,
-    streak.streak
-  );
+  const achievements =
+    await getUserAchievements(userId);
 
   /*
    * =========================================================
@@ -118,7 +128,8 @@ export default async function StudentDashboard() {
    * =========================================================
    */
 
-  const dailyGoal = await getTodayGoal(userId);
+  const dailyGoal =
+    await getTodayGoal(userId);
 
   /*
    * =========================================================
@@ -126,7 +137,8 @@ export default async function StudentDashboard() {
    * =========================================================
    */
 
-  const streakReward = getStreakReward(streak.streak);
+  const streakReward =
+    getStreakReward(streak.streak);
 
   /*
    * =========================================================
@@ -137,12 +149,17 @@ export default async function StudentDashboard() {
   return (
     <AppLayout>
       <div className="space-y-8">
+
         {/* =====================================================
             HEADER
         ===================================================== */}
 
         <DashboardHeader
-          name={sessionUser.name ?? user.name}
+          name={
+            sessionUser.name ??
+            user.name ??
+            "Student"
+          }
         />
 
         {/* =====================================================
@@ -191,11 +208,17 @@ export default async function StudentDashboard() {
                 key={achievement.id}
                 titleEn={achievement.titleEn}
                 titleUr={achievement.titleUr}
-                descriptionEn={achievement.descriptionEn}
-                descriptionUr={achievement.descriptionUr}
+                descriptionEn={
+                  achievement.descriptionEn
+                }
+                descriptionUr={
+                  achievement.descriptionUr
+                }
                 icon={achievement.icon}
                 progress={achievement.progress}
-                completed={achievement.completed}
+                completed={
+                  achievement.completed
+                }
               />
             ))}
           </div>
@@ -207,8 +230,12 @@ export default async function StudentDashboard() {
 
         {dailyGoal && (
           <DailyGoalCard
-            targetLessons={dailyGoal.targetLessons}
-            completedLessons={dailyGoal.completedLessons}
+            targetLessons={
+              dailyGoal.targetLessons
+            }
+            completedLessons={
+              dailyGoal.completedLessons
+            }
             targetXP={dailyGoal.targetXP}
             earnedXP={dailyGoal.earnedXP}
             completed={dailyGoal.completed}
@@ -221,11 +248,15 @@ export default async function StudentDashboard() {
 
         <ProgressSection
           percentage={progress.percentage}
-          completedLessons={progress.completedLessons}
+          completedLessons={
+            progress.completedLessons
+          }
           totalLessons={progress.totalLessons}
           totalXP={user.totalXP}
           streak={streak.streak}
-          lastLearningDate={streak.lastLearningDate}
+          lastLearningDate={
+            streak.lastLearningDate
+          }
         />
 
         {/* =====================================================
@@ -242,7 +273,9 @@ export default async function StudentDashboard() {
 
         <ResumeSection
           lesson={resumeLesson}
-          completedLessons={progress.completedLessons}
+          completedLessons={
+            progress.completedLessons
+          }
           totalLessons={progress.totalLessons}
         />
 
@@ -251,11 +284,16 @@ export default async function StudentDashboard() {
         ===================================================== */}
 
         <StreakRewardCard
-          currentStreak={streakReward.currentStreak}
-          nextMilestone={streakReward.nextMilestone}
+          currentStreak={
+            streakReward.currentStreak
+          }
+          nextMilestone={
+            streakReward.nextMilestone
+          }
           rewardXP={streakReward.rewardXP}
           progress={streakReward.progress}
         />
+
       </div>
     </AppLayout>
   );

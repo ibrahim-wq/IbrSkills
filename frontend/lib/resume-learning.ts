@@ -1,113 +1,151 @@
 import { prisma } from "@/lib/prisma";
 
-export async function getResumeLesson(userId: string) {
-  /*
-   * =========================================================
-   * 1. FIND THE MOST RECENTLY OPENED INCOMPLETE LESSON
-   * =========================================================
-   *
-   * If the student is currently in the middle of a lesson,
-   * resume that lesson first.
-   */
+export type ResumeLesson = {
+  id: string;
+  slug: string;
+  titleEn: string;
+  titleUr: string;
 
-  const latestIncompleteProgress =
-    await prisma.userProgress.findFirst({
-      where: {
-        userId,
+  unit: {
+    slug: string;
 
-        completed: false,
+    level: {
+      slug: string;
 
-        lesson: {
-          isPublished: true,
+      subject: {
+        slug: string;
+      };
+    };
+  };
+};
+
+export async function getResumeLesson(
+  userId: string
+): Promise<ResumeLesson | null> {
+  const lessons = await prisma.lesson.findMany({
+    where: {
+      isPublished: true,
+
+      unit: {
+        level: {
+          subject: {
+            isPublished: true,
+          },
         },
       },
+    },
 
-      orderBy: [
-        {
-          lastOpenedAt: "desc",
+    orderBy: [
+      {
+        unit: {
+          level: {
+            order: "asc",
+          },
         },
-        {
-          updatedAt: "desc",
+      },
+      {
+        unit: {
+          order: "asc",
         },
-      ],
+      },
+      {
+        order: "asc",
+      },
+    ],
 
-      include: {
-        lesson: {
-          include: {
-            unit: {
-              include: {
-                level: true,
+    select: {
+      id: true,
+      slug: true,
+      titleEn: true,
+      titleUr: true,
+
+      unit: {
+        select: {
+          slug: true,
+
+          level: {
+            select: {
+              slug: true,
+
+              subject: {
+                select: {
+                  slug: true,
+                },
               },
             },
           },
         },
       },
-    });
 
-  if (latestIncompleteProgress) {
-    return latestIncompleteProgress.lesson;
+      progress: {
+        where: {
+          userId,
+        },
+
+        select: {
+          completed: true,
+        },
+      },
+    },
+  });
+
+  if (lessons.length === 0) {
+    return null;
+  }
+
+  for (
+    let index = 0;
+    index < lessons.length;
+    index++
+  ) {
+    const lesson = lessons[index];
+
+    const progress =
+      lesson.progress[0] ?? null;
+
+    /*
+     * Already completed.
+     */
+    if (progress?.completed === true) {
+      continue;
+    }
+
+    /*
+     * First lesson is accessible.
+     */
+    if (index === 0) {
+      return {
+        id: lesson.id,
+        slug: lesson.slug,
+        titleEn: lesson.titleEn,
+        titleUr: lesson.titleUr,
+        unit: lesson.unit,
+      };
+    }
+
+    /*
+     * Every following lesson requires
+     * the previous lesson to be completed.
+     */
+    const previousLesson =
+      lessons[index - 1];
+
+    const previousProgress =
+      previousLesson.progress[0] ?? null;
+
+    if (previousProgress?.completed === true) {
+      return {
+        id: lesson.id,
+        slug: lesson.slug,
+        titleEn: lesson.titleEn,
+        titleUr: lesson.titleUr,
+        unit: lesson.unit,
+      };
+    }
   }
 
   /*
-   * =========================================================
-   * 2. FIND THE FIRST INCOMPLETE PUBLISHED LESSON
-   * =========================================================
-   *
-   * This handles:
-   *
-   * - New students
-   * - Students who completed lessons out of order
-   * - Students whose most recent lesson is already completed
+   * All published lessons are complete.
    */
-
-  const firstIncompleteLesson =
-    await prisma.lesson.findFirst({
-      where: {
-        isPublished: true,
-
-        progress: {
-          none: {
-            userId,
-            completed: true,
-          },
-        },
-      },
-
-      orderBy: [
-        {
-          unit: {
-            level: {
-              order: "asc",
-            },
-          },
-        },
-        {
-          unit: {
-            order: "asc",
-          },
-        },
-        {
-          order: "asc",
-        },
-      ],
-
-      include: {
-        unit: {
-          include: {
-            level: true,
-          },
-        },
-      },
-    });
-
-  /*
-   * =========================================================
-   * 3. ALL AVAILABLE LESSONS ARE COMPLETE
-   * =========================================================
-   *
-   * Returning null allows the dashboard to show its
-   * "Course Complete / Explore More" state.
-   */
-
-  return firstIncompleteLesson;
+  return null;
 }

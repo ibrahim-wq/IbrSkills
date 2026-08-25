@@ -25,9 +25,11 @@ export default function LoginPage() {
 
     setError("");
 
-    // Normalize email
-    const normalizedEmail =
-      email.trim().toLowerCase();
+    // =========================================================
+    // NORMALIZE INPUT
+    // =========================================================
+
+    const normalizedEmail = email.trim().toLowerCase();
 
     // =========================================================
     // VALIDATION

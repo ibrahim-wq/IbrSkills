@@ -1,23 +1,24 @@
 ﻿"use client";
 
+import { useLanguage } from "@/app/LanguageProvider";
 import Link from "next/link";
 
-import { useLanguage } from "@/app/LanguageProvider";
-
-type Lesson = {
-  id: string;
-  titleEn: string;
-  titleUr?: string;
-};
-
 type Props = {
-  previousLesson: Lesson | null;
-  nextLesson: Lesson | null;
+  previousHref?: string;
+  nextHref?: string;
+  previousTitleEn?: string;
+  previousTitleUr?: string;
+  nextTitleEn?: string;
+  nextTitleUr?: string;
 };
 
 export default function LessonNavigation({
-  previousLesson,
-  nextLesson,
+  previousHref,
+  nextHref,
+  previousTitleEn,
+  previousTitleUr,
+  nextTitleEn,
+  nextTitleUr,
 }: Props) {
   const { language } = useLanguage();
 
@@ -26,52 +27,52 @@ export default function LessonNavigation({
   return (
     <div
       dir={isUrdu ? "rtl" : "ltr"}
-      className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+      className="mt-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
     >
-      {previousLesson ? (
+      {/* Previous Lesson */}
+      {previousHref ? (
         <Link
-          href={`/lessons/${previousLesson.id}`}
-          className="inline-flex flex-col rounded-xl border border-slate-300 px-5 py-3 transition hover:bg-slate-100"
+          href={previousHref}
+          className="inline-flex min-w-[180px] flex-col rounded-xl border border-slate-300 bg-white px-5 py-3 text-slate-800 transition hover:bg-slate-100"
         >
           <span className="text-sm font-medium text-slate-500">
-            {isUrdu
-              ? "پچھلا سبق"
-              : "Previous Lesson"}
+            {isUrdu ? "پچھلا سبق" : "Previous Lesson"}
           </span>
 
-          <span className="mt-1 font-semibold text-slate-800">
-            {isUrdu && previousLesson.titleUr
-              ? previousLesson.titleUr
-              : previousLesson.titleEn}
-          </span>
+          {(previousTitleEn || previousTitleUr) && (
+            <span className="mt-1 font-semibold">
+              {isUrdu
+                ? previousTitleUr || previousTitleEn
+                : previousTitleEn || previousTitleUr}
+            </span>
+          )}
         </Link>
       ) : (
         <div />
       )}
 
-      {nextLesson ? (
+      {/* Next Lesson */}
+      {nextHref ? (
         <Link
-          href={`/lessons/${nextLesson.id}`}
-          className="inline-flex flex-col rounded-xl bg-blue-600 px-5 py-3 text-white transition hover:bg-blue-700"
+          href={nextHref}
+          className="inline-flex min-w-[180px] flex-col rounded-xl bg-slate-900 px-5 py-3 text-white transition hover:bg-slate-800"
         >
-          <span className="text-sm font-medium text-blue-100">
-            {isUrdu
-              ? "اگلا سبق"
-              : "Next Lesson"}
+          <span className="text-sm font-medium text-slate-300">
+            {isUrdu ? "اگلا سبق" : "Next Lesson"}
           </span>
 
-          <span className="mt-1 font-semibold">
-            {isUrdu && nextLesson.titleUr
-              ? nextLesson.titleUr
-              : nextLesson.titleEn}
-          </span>
+          {(nextTitleEn || nextTitleUr) && (
+            <span className="mt-1 font-semibold">
+              {isUrdu
+                ? nextTitleUr || nextTitleEn
+                : nextTitleEn || nextTitleUr}
+            </span>
+          )}
         </Link>
       ) : (
         <div className="rounded-xl bg-green-50 px-5 py-3">
           <span className="font-semibold text-green-700">
-            {isUrdu
-              ? "کورس مکمل"
-              : "Course Complete"}
+            {isUrdu ? "یونٹ مکمل" : "Unit Complete"}
           </span>
         </div>
       )}

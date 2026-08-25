@@ -1,74 +1,83 @@
+import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 
-import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
-import type { Session } from "next-auth";
-
-type SessionUser = {
-  role?: string;
-};
-
-type Params = {
+type RouteContext = {
   params: Promise<{
     id: string;
   }>;
 };
 
-function getRole(session: Session | null) {
-  const user =
-    session?.user as SessionUser | undefined;
-
-  return user?.role;
-}
-
-/*
- * =========================================================
- * GET /api/lessons/[id]
- * =========================================================
- */
+/* =========================================================
+   GET — Get a single published lesson
+   ========================================================= */
 
 export async function GET(
-  request: Request,
-  { params }: Params
+  _request: Request,
+  { params }: RouteContext
 ) {
   try {
     const { id } = await params;
 
-    const lesson =
-      await prisma.lesson.findUnique({
-        where: {
-          id,
+    if (!id) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Lesson ID is required",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    const lesson = await prisma.lesson.findFirst({
+      where: {
+        id,
+        isPublished: true,
+      },
+
+      include: {
+        contentBlocks: {
+          where: {
+            isPublished: true,
+          },
+
+          orderBy: {
+            order: "asc",
+          },
         },
 
-        include: {
-          unit: {
-            include: {
-              level: {
-                include: {
-                  subject: true,
+        quiz: {
+          include: {
+            questions: {
+              orderBy: {
+                order: "asc",
+              },
+
+              include: {
+                options: {
+                  select: {
+                    id: true,
+                    optionEn: true,
+                    optionUr: true,
+                  },
                 },
               },
             },
           },
+        },
 
-          contentBlocks: {
-            orderBy: {
-              order: "asc",
-            },
-          },
-
-          quiz: true,
-
-          _count: {
-            select: {
-              contentBlocks: true,
-              progress: true,
-              notes: true,
-              annotations: true,
+        unit: {
+          include: {
+            level: {
+              include: {
+                subject: true,
+              },
             },
           },
         },
-      });
+      },
+    });
 
     if (!lesson) {
       return NextResponse.json(
@@ -82,20 +91,22 @@ export async function GET(
       );
     }
 
-    return NextResponse.json({
-      success: true,
-      data: lesson,
-    });
-  } catch (error) {
-    console.error(
-      "GET /api/lessons/[id] error:",
-      error
+    return NextResponse.json(
+      {
+        success: true,
+        lesson,
+      },
+      {
+        status: 200,
+      }
     );
+  } catch (error) {
+    console.error("GET /api/lessons/[id] error:", error);
 
     return NextResponse.json(
       {
         success: false,
-        message: "Internal Server Error",
+        message: "Failed to fetch lesson",
       },
       {
         status: 500,
@@ -104,53 +115,53 @@ export async function GET(
   }
 }
 
-/*
- * =========================================================
- * PATCH /api/lessons/[id]
- * =========================================================
- */
+/* =========================================================
+   PATCH — Update lesson
+   ========================================================= */
 
 export async function PATCH(
   request: Request,
-  { params }: Params
+  { params }: RouteContext
 ) {
   try {
-    const session = await auth();
-
-    if (!session?.user) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Unauthorized",
-        },
-        {
-          status: 401,
-        }
-      );
-    }
-
-    if (getRole(session) !== "ADMIN") {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Forbidden",
-        },
-        {
-          status: 403,
-        }
-      );
-    }
-
     const { id } = await params;
+
+    if (!id) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Lesson ID is required",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
 
     const body = await request.json();
 
-    const existingLesson =
-      await prisma.lesson.findUnique({
-        where: {
-          id,
-        },
-      });
+    const {
+      unitId,
+      order,
+      titleEn,
+      titleUr,
+      slug,
+      descriptionEn,
+      descriptionUr,
+      estimatedMinutes,
+      xpReward,
+      isPublished,
+    } = body;
+
+    /* -------------------------------------------------------
+       Check existing lesson
+       ------------------------------------------------------- */
+
+    const existingLesson = await prisma.lesson.findUnique({
+      where: {
+        id,
+      },
+    });
 
     if (!existingLesson) {
       return NextResponse.json(
@@ -164,102 +175,15 @@ export async function PATCH(
       );
     }
 
-    /*
-     * =========================================================
-     * NORMALIZE VALUES
-     * =========================================================
-     */
+    /* -------------------------------------------------------
+       Validation
+       ------------------------------------------------------- */
 
-    const unitId = String(
-      body.unitId ??
-      existingLesson.unitId
-    ).trim();
-
-    const slug = String(
-      body.slug ??
-      existingLesson.slug
-    ).trim();
-
-    const titleEn = String(
-      body.titleEn ??
-      existingLesson.titleEn
-    ).trim();
-
-    const titleUr = String(
-      body.titleUr ??
-      existingLesson.titleUr
-    ).trim();
-
-    const order =
-      body.order === undefined
-        ? existingLesson.order
-        : Number(body.order);
-
-    const estimatedMinutes =
-      body.estimatedMinutes ===
-        undefined
-        ? existingLesson.estimatedMinutes
-        : Number(
-          body.estimatedMinutes
-        );
-
-    const xpReward =
-      body.xpReward === undefined
-        ? existingLesson.xpReward
-        : Number(body.xpReward);
-
-    const isPublished =
-      body.isPublished === undefined
-        ? existingLesson.isPublished
-        : Boolean(
-          body.isPublished
-        );
-
-    const descriptionEn =
-      body.descriptionEn ===
-        undefined
-        ? existingLesson.descriptionEn
-        : body.descriptionEn ===
-          null ||
-          String(
-            body.descriptionEn
-          ).trim() === ""
-          ? null
-          : String(
-            body.descriptionEn
-          ).trim();
-
-    const descriptionUr =
-      body.descriptionUr ===
-        undefined
-        ? existingLesson.descriptionUr
-        : body.descriptionUr ===
-          null ||
-          String(
-            body.descriptionUr
-          ).trim() === ""
-          ? null
-          : String(
-            body.descriptionUr
-          ).trim();
-
-    /*
-     * =========================================================
-     * VALIDATION
-     * =========================================================
-     */
-
-    if (
-      !unitId ||
-      !slug ||
-      !titleEn ||
-      !titleUr
-    ) {
+    if (!unitId) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "Unit, slug, English title and Urdu title are required.",
+          message: "Unit is required",
         },
         {
           status: 400,
@@ -268,14 +192,13 @@ export async function PATCH(
     }
 
     if (
-      !Number.isInteger(order) ||
-      order < 1
+      typeof titleEn !== "string" ||
+      !titleEn.trim()
     ) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "Order must be a positive integer.",
+          message: "English title is required",
         },
         {
           status: 400,
@@ -284,16 +207,13 @@ export async function PATCH(
     }
 
     if (
-      !Number.isInteger(
-        estimatedMinutes
-      ) ||
-      estimatedMinutes < 1
+      typeof titleUr !== "string" ||
+      !titleUr.trim()
     ) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "Estimated minutes must be a positive integer.",
+          message: "Urdu title is required",
         },
         {
           status: 400,
@@ -302,14 +222,13 @@ export async function PATCH(
     }
 
     if (
-      !Number.isInteger(xpReward) ||
-      xpReward < 0
+      typeof slug !== "string" ||
+      !slug.trim()
     ) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "XP reward must be a non-negative integer.",
+          message: "Slug is required",
         },
         {
           status: 400,
@@ -317,113 +236,49 @@ export async function PATCH(
       );
     }
 
-    /*
-     * =========================================================
-     * CHECK UNIT
-     * =========================================================
-     */
+    /* -------------------------------------------------------
+       Validate unit
+       ------------------------------------------------------- */
 
-    const unit =
-      await prisma.unit.findUnique({
-        where: {
-          id: unitId,
-        },
-      });
+    const unit = await prisma.unit.findUnique({
+      where: {
+        id: unitId,
+      },
+    });
 
     if (!unit) {
       return NextResponse.json(
         {
           success: false,
-          message: "Unit not found",
+          message: "Selected unit not found",
         },
         {
-          status: 404,
+          status: 400,
         }
       );
     }
 
-    /*
-     * =========================================================
-     * UPDATE LESSON
-     * =========================================================
-     */
+    /* -------------------------------------------------------
+       Check slug uniqueness
+       ------------------------------------------------------- */
 
-    const lesson =
-      await prisma.lesson.update({
-        where: {
+    const slugOwner = await prisma.lesson.findFirst({
+      where: {
+        slug: slug.trim(),
+        NOT: {
           id,
         },
-
-        data: {
-          unitId,
-          slug,
-          order,
-          titleEn,
-          titleUr,
-          descriptionEn,
-          descriptionUr,
-          estimatedMinutes,
-          xpReward,
-          isPublished,
-        },
-
-        include: {
-          unit: {
-            include: {
-              level: {
-                include: {
-                  subject: true,
-                },
-              },
-            },
-          },
-
-          contentBlocks: {
-            orderBy: {
-              order: "asc",
-            },
-          },
-
-          quiz: true,
-
-          _count: {
-            select: {
-              contentBlocks: true,
-              progress: true,
-              notes: true,
-              annotations: true,
-            },
-          },
-        },
-      });
-
-    return NextResponse.json({
-      success: true,
-      data: lesson,
+      },
+      select: {
+        id: true,
+      },
     });
-  } catch (error) {
-    console.error(
-      "PATCH /api/lessons/[id] error:",
-      error
-    );
 
-    /*
-     * Prisma unique constraint
-     *
-     * @@unique([unitId, slug])
-     */
-
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      error.code === "P2002"
-    ) {
+    if (slugOwner) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "A lesson with this slug already exists in this unit.",
+          message: "Another lesson already uses this slug",
         },
         {
           status: 409,
@@ -431,108 +286,94 @@ export async function PATCH(
       );
     }
 
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Internal Server Error",
-      },
-      {
-        status: 500,
-      }
-    );
-  }
-}
+    /* -------------------------------------------------------
+       Prepare update data
+       ------------------------------------------------------- */
 
-/*
- * =========================================================
- * DELETE /api/lessons/[id]
- * =========================================================
- */
+    const updateData = {
+      unitId,
 
-export async function DELETE(
-  request: Request,
-  { params }: Params
-) {
-  try {
-    const session = await auth();
+      order:
+        order !== undefined && order !== null
+          ? Number(order)
+          : existingLesson.order,
 
-    if (!session?.user) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Unauthorized",
-        },
-        {
-          status: 401,
-        }
-      );
-    }
+      titleEn: titleEn.trim(),
 
-    if (getRole(session) !== "ADMIN") {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Forbidden",
-        },
-        {
-          status: 403,
-        }
-      );
-    }
+      titleUr: titleUr.trim(),
 
-    const { id } = await params;
+      slug: slug.trim(),
 
-    const lesson =
-      await prisma.lesson.findUnique({
-        where: {
-          id,
-        },
+      descriptionEn:
+        descriptionEn !== undefined
+          ? descriptionEn
+          : existingLesson.descriptionEn,
 
-        include: {
-          _count: {
-            select: {
-              contentBlocks: true,
-              progress: true,
-              notes: true,
-              annotations: true,
-            },
-          },
-        },
-      });
+      descriptionUr:
+        descriptionUr !== undefined
+          ? descriptionUr
+          : existingLesson.descriptionUr,
 
-    if (!lesson) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Lesson not found",
-        },
-        {
-          status: 404,
-        }
-      );
-    }
+      estimatedMinutes:
+        estimatedMinutes !== undefined &&
+          estimatedMinutes !== null
+          ? Number(estimatedMinutes)
+          : existingLesson.estimatedMinutes,
 
-    await prisma.lesson.delete({
+      xpReward:
+        xpReward !== undefined &&
+          xpReward !== null
+          ? Number(xpReward)
+          : existingLesson.xpReward,
+
+      isPublished:
+        isPublished !== undefined
+          ? Boolean(isPublished)
+          : existingLesson.isPublished,
+    };
+
+    /* -------------------------------------------------------
+       Update lesson
+       ------------------------------------------------------- */
+
+    const updatedLesson = await prisma.lesson.update({
       where: {
         id,
       },
+
+      data: updateData,
+
+      include: {
+        unit: true,
+      },
     });
 
-    return NextResponse.json({
-      success: true,
-      message:
-        "Lesson deleted successfully",
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        message: "Lesson updated successfully",
+        lesson: updatedLesson,
+      },
+      {
+        status: 200,
+      }
+    );
   } catch (error) {
     console.error(
-      "DELETE /api/lessons/[id] error:",
+      "PATCH /api/lessons/[id] error:",
       error
     );
 
     return NextResponse.json(
       {
         success: false,
-        message: "Internal Server Error",
+        message: "Failed to update lesson",
+        error:
+          process.env.NODE_ENV === "development"
+            ? error instanceof Error
+              ? error.message
+              : String(error)
+            : undefined,
       },
       {
         status: 500,

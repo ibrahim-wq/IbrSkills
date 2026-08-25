@@ -1,20 +1,13 @@
 ﻿import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
-import { checkAchievements } from "@/lib/achievement-engine";
-import {
-  DAILY_GOAL_TARGET_LESSONS,
-  DAILY_GOAL_TARGET_XP,
-} from "@/lib/daily-goal-config";
-import { getPakistanStartOfDay } from "@/lib/date/pakistan";
-import { calculateLevel } from "@/lib/gamification";
-import { canAccessLesson } from "@/lib/lesson-access";
+import { completeLesson } from "@/lib/lesson-completion";
 import { prisma } from "@/lib/prisma";
 
 export async function POST(request: Request) {
   try {
     /* =========================================================
-       AUTHENTICATED USER
+       1. AUTHENTICATION
        ========================================================= */
 
     const session = await auth();
@@ -32,7 +25,7 @@ export async function POST(request: Request) {
     }
 
     /* =========================================================
-       REQUEST BODY
+       2. REQUEST BODY
        ========================================================= */
 
     let body: unknown;
@@ -109,7 +102,7 @@ export async function POST(request: Request) {
     }
 
     /* =========================================================
-       RESOLVE USER
+       3. RESOLVE USER
        ========================================================= */
 
     const user = await prisma.user.findUnique({
@@ -118,8 +111,6 @@ export async function POST(request: Request) {
       },
       select: {
         id: true,
-        totalXP: true,
-        currentLevel: true,
       },
     });
 
@@ -136,7 +127,7 @@ export async function POST(request: Request) {
     }
 
     /* =========================================================
-       RESOLVE LESSON
+       4. RESOLVE LESSON
        ========================================================= */
 
     const lesson = await prisma.lesson.findFirst({
@@ -149,9 +140,6 @@ export async function POST(request: Request) {
       },
       select: {
         id: true,
-        slug: true,
-        unitId: true,
-        xpReward: true,
       },
     });
 
@@ -169,30 +157,41 @@ export async function POST(request: Request) {
     }
 
     /* =========================================================
-       LESSON ACCESS CONTROL
-       =========================================================
-       
-       A student can complete:
-       - the first published lesson, or
-       - a lesson whose previous published lesson
-         has already been completed.
-       
-       This check is performed on the server so that a
-       locked lesson cannot be completed by directly calling
-       the API.
-       */
+       5. COMPLETE LESSON
+       ========================================================= */
 
-    const hasAccess = await canAccessLesson(
+    const result = await completeLesson(
       user.id,
       lesson.id
     );
 
-    if (!hasAccess) {
+    /* =========================================================
+       6. RESPONSE
+       ========================================================= */
+
+    return NextResponse.json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    console.error(
+      "Error updating lesson progress:",
+      error
+    );
+
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Internal server error.";
+
+    if (
+      message ===
+      "Lesson is locked. Complete the previous lesson first."
+    ) {
       return NextResponse.json(
         {
           success: false,
-          error:
-            "Lesson is locked. Complete the previous lesson first.",
+          error: message,
         },
         {
           status: 403,
@@ -200,229 +199,21 @@ export async function POST(request: Request) {
       );
     }
 
-    /* =========================================================
-       SAVE PROGRESS + XP + DAILY GOAL
-       ========================================================= */
-
-    const result = await prisma.$transaction(
-      async (tx) => {
-        /* =====================================================
-           EXISTING PROGRESS
-           ===================================================== */
-
-        const existingProgress =
-          await tx.userProgress.findUnique({
-            where: {
-              userId_lessonId: {
-                userId: user.id,
-                lessonId: lesson.id,
-              },
-            },
-          });
-
-        /*
-         * XP and Daily Goal are awarded only on the
-         * first completion.
-         */
-        const firstCompletion =
-          !existingProgress?.completed;
-
-        const now = new Date();
-
-        /* =====================================================
-           USER PROGRESS
-           ===================================================== */
-
-        const savedProgress =
-          await tx.userProgress.upsert({
-            where: {
-              userId_lessonId: {
-                userId: user.id,
-                lessonId: lesson.id,
-              },
-            },
-
-            create: {
-              userId: user.id,
-              lessonId: lesson.id,
-              completed: true,
-              percentage: 100,
-              completedAt: now,
-              lastOpenedAt: now,
-            },
-
-            update: {
-              completed: true,
-              percentage: 100,
-              completedAt:
-                existingProgress?.completedAt ??
-                now,
-              lastOpenedAt: now,
-            },
-          });
-
-        /* =====================================================
-           XP / LEVEL
-           ===================================================== */
-
-        let finalXP = user.totalXP;
-        let currentLevel = user.currentLevel;
-        let levelUp = false;
-
-        let levelStats =
-          calculateLevel(user.totalXP);
-
-        if (firstCompletion) {
-          finalXP =
-            user.totalXP + lesson.xpReward;
-
-          levelStats =
-            calculateLevel(finalXP);
-
-          currentLevel =
-            levelStats.level;
-
-          levelUp =
-            currentLevel >
-            user.currentLevel;
-
-          await tx.user.update({
-            where: {
-              id: user.id,
-            },
-
-            data: {
-              totalXP: {
-                increment:
-                  lesson.xpReward,
-              },
-
-              currentLevel,
-            },
-          });
-
-          /* ===================================================
-             DAILY GOAL
-             Pakistan timezone
-             =================================================== */
-
-          const today =
-            getPakistanStartOfDay();
-
-          const goal =
-            await tx.dailyGoal.upsert({
-              where: {
-                userId_date: {
-                  userId: user.id,
-                  date: today,
-                },
-              },
-
-              update: {
-                completedLessons: {
-                  increment: 1,
-                },
-
-                earnedXP: {
-                  increment:
-                    lesson.xpReward,
-                },
-              },
-
-              create: {
-                userId: user.id,
-                date: today,
-                targetLessons:
-                  DAILY_GOAL_TARGET_LESSONS,
-                completedLessons: 1,
-                targetXP:
-                  DAILY_GOAL_TARGET_XP,
-                earnedXP:
-                  lesson.xpReward,
-              },
-            });
-
-          /* ===================================================
-             CHECK DAILY GOAL
-             =================================================== */
-
-          const refreshedGoal =
-            await tx.dailyGoal.findUnique({
-              where: {
-                id: goal.id,
-              },
-            });
-
-          if (
-            refreshedGoal &&
-            !refreshedGoal.completed &&
-            refreshedGoal.completedLessons >=
-            refreshedGoal.targetLessons &&
-            refreshedGoal.earnedXP >=
-            refreshedGoal.targetXP
-          ) {
-            await tx.dailyGoal.update({
-              where: {
-                id: refreshedGoal.id,
-              },
-
-              data: {
-                completed: true,
-              },
-            });
-          }
+    if (
+      message ===
+      "Lesson not found or not published." ||
+      message === "User not found."
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: message,
+        },
+        {
+          status: 404,
         }
-
-        /* =====================================================
-           TRANSACTION RESULT
-           ===================================================== */
-
-        return {
-          progress: savedProgress,
-
-          firstCompletion,
-
-          xpAwarded: firstCompletion
-            ? lesson.xpReward
-            : 0,
-
-          totalXP: finalXP,
-
-          currentLevel,
-
-          levelUp,
-
-          levelStats,
-        };
-      }
-    );
-
-    /* =========================================================
-       ACHIEVEMENTS
-       ========================================================= */
-
-    const newlyUnlocked =
-      await checkAchievements(user.id);
-
-    /* =========================================================
-       RESPONSE
-       ========================================================= */
-
-    return NextResponse.json({
-      success: true,
-
-      data: {
-        ...result,
-
-        newlyUnlocked:
-          newlyUnlocked?.newlyUnlocked ?? [],
-      },
-    });
-  } catch (error) {
-    console.error(
-      "Error updating lesson progress:",
-      error
-    );
+      );
+    }
 
     return NextResponse.json(
       {

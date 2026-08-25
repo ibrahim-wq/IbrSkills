@@ -12,7 +12,6 @@ export default function LessonNavigation({
   return (
     <div className="mt-16 flex items-center justify-between gap-4">
       {/* Previous Lesson */}
-
       <div>
         {previousHref ? (
           <Link
@@ -28,17 +27,22 @@ export default function LessonNavigation({
       </div>
 
       {/* Next Lesson */}
-
       <div>
         {nextHref ? (
           <Link
             href={nextHref}
-            className="inline-flex items-center rounded-xl bg-green-600 px-6 py-3 font-semibold text-white transition hover:bg-green-700"
+            className="inline-flex items-center rounded-xl bg-blue-600 px-6 py-3 text-white transition hover:bg-blue-700"
           >
             Next Lesson
             <span className="ml-2">→</span>
           </Link>
-        ) : null}
+        ) : (
+          <div className="rounded-xl bg-green-50 px-6 py-3">
+            <span className="font-semibold text-green-700">
+              Course Complete
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

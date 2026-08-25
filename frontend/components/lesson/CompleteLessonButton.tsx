@@ -18,12 +18,9 @@ export default function CompleteLessonButton({
   const { language } = useLanguage();
   const router = useRouter();
 
+  const [loading, setLoading] = useState(false);
   const [completed, setCompleted] =
     useState(initialCompleted);
-
-  const [loading, setLoading] =
-    useState(false);
-
   const [error, setError] =
     useState<string | null>(null);
 
@@ -38,21 +35,16 @@ export default function CompleteLessonButton({
       setLoading(true);
       setError(null);
 
-      const response = await fetch(
-        "/api/progress",
-        {
-          method: "POST",
-
-          headers: {
-            "Content-Type": "application/json",
-          },
-
-          body: JSON.stringify({
-            lessonSlug,
-            unitSlug,
-          }),
-        }
-      );
+      const response = await fetch("/api/progress", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          lessonSlug,
+          unitSlug,
+        }),
+      });
 
       const data = await response.json();
 
@@ -92,26 +84,12 @@ export default function CompleteLessonButton({
         type="button"
         onClick={completeLesson}
         disabled={completed || loading}
-        className={`
-          w-full
-          rounded-xl
-          px-6
-          py-4
-          font-semibold
-          text-white
-          transition-all
-          duration-200
-          focus:outline-none
-          focus:ring-2
-          focus:ring-offset-2
-
-          ${completed
+        className={`w-full rounded-xl px-6 py-4 font-semibold text-white transition ${completed
             ? "cursor-default bg-green-600"
             : loading
               ? "cursor-wait bg-slate-400"
-              : "bg-blue-600 hover:bg-blue-700 active:scale-[0.99]"
-          }
-        `}
+              : "bg-blue-600 hover:bg-blue-700"
+          }`}
       >
         {loading
           ? isUrdu
@@ -127,14 +105,7 @@ export default function CompleteLessonButton({
       </button>
 
       {completed && (
-        <p
-          className="
-            text-center
-            text-sm
-            font-medium
-            text-green-600
-          "
-        >
+        <p className="text-center text-sm font-medium text-green-600">
           {isUrdu
             ? "آپ کی پیش رفت محفوظ کر دی گئی ہے۔"
             : "Your progress has been saved."}
@@ -142,15 +113,7 @@ export default function CompleteLessonButton({
       )}
 
       {error && (
-        <p
-          role="alert"
-          className="
-            text-center
-            text-sm
-            font-medium
-            text-red-600
-          "
-        >
+        <p className="text-center text-sm font-medium text-red-600">
           {error}
         </p>
       )}
