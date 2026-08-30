@@ -26,10 +26,12 @@ type AttemptAnswer = {
 type AttemptReview = {
   id: string;
   quizId: string;
+
   correctAnswers: number;
   totalQuestions: number;
   score: number;
   passed: boolean;
+
   createdAt: string;
 
   quiz: {
@@ -67,26 +69,54 @@ export default function QuizAttemptReview({
     let cancelled = false;
 
     async function loadAttempt() {
+      if (!attemptId) {
+        if (!cancelled) {
+          setError(
+            isUrdu
+              ? "کوشش کی شناخت دستیاب نہیں۔"
+              : "Attempt ID is missing."
+          );
+
+          setLoading(false);
+        }
+
+        return;
+      }
+
       try {
         setLoading(true);
         setError(null);
 
+        const cleanAttemptId =
+          decodeURIComponent(attemptId);
+
         const response = await fetch(
-          `/api/quiz/attempts/${attemptId}`,
+          `/api/quiz/attempts/${encodeURIComponent(
+            cleanAttemptId
+          )}`,
           {
+            method: "GET",
             cache: "no-store",
+            headers: {
+              Accept: "application/json",
+            },
           }
         );
 
         const data = await response.json();
 
-        if (
-          !response.ok ||
-          !data.success
-        ) {
+        if (!response.ok || !data?.success) {
           throw new Error(
             data?.error ||
-              "Failed to load attempt review."
+            `Failed to load attempt review. HTTP ${response.status}`
+          );
+        }
+
+        if (!data?.data) {
+          throw new Error(
+            isUrdu
+              ? "کوشش کا ڈیٹا دستیاب نہیں۔"
+              : "Attempt data is missing."
           );
         }
 
@@ -100,11 +130,13 @@ export default function QuizAttemptReview({
         );
 
         if (!cancelled) {
-          setError(
-            isUrdu
-              ? "کوشش کا جائزہ لوڈ نہیں ہو سکا۔"
-              : "Unable to load attempt review."
-          );
+          const message =
+            error instanceof Error
+              ? error.message
+              : "Failed to load attempt review.";
+
+          setError(message);
+          setAttempt(null);
         }
       } finally {
         if (!cancelled) {
@@ -113,18 +145,18 @@ export default function QuizAttemptReview({
       }
     }
 
-    if (attemptId) {
-      loadAttempt();
-    }
+    loadAttempt();
 
     return () => {
       cancelled = true;
     };
   }, [attemptId, isUrdu]);
 
-  /* =========================================================
-     LOADING
-  ========================================================== */
+  /*
+   * =========================================================
+   * LOADING
+   * =========================================================
+   */
 
   if (loading) {
     return (
@@ -141,9 +173,11 @@ export default function QuizAttemptReview({
     );
   }
 
-  /* =========================================================
-     ERROR
-  ========================================================== */
+  /*
+   * =========================================================
+   * ERROR
+   * =========================================================
+   */
 
   if (error || !attempt) {
     return (
@@ -166,6 +200,12 @@ export default function QuizAttemptReview({
       </section>
     );
   }
+
+  /*
+   * =========================================================
+   * DISPLAY DATA
+   * =========================================================
+   */
 
   const quizTitle = isUrdu
     ? attempt.quiz.titleUr
@@ -207,22 +247,20 @@ export default function QuizAttemptReview({
           </div>
 
           <div
-            className={`flex h-28 w-28 shrink-0 flex-col items-center justify-center rounded-full border-8 ${
-              attempt.passed
-                ? "border-green-200"
-                : "border-red-200"
-            }`}
+            className={`flex h-28 w-28 shrink-0 flex-col items-center justify-center rounded-full border-8 ${attempt.passed
+              ? "border-green-200"
+              : "border-red-200"
+              }`}
           >
             <span className="text-2xl font-bold text-slate-900">
               {percentage}%
             </span>
 
             <span
-              className={`text-xs font-bold ${
-                attempt.passed
-                  ? "text-green-600"
-                  : "text-red-600"
-              }`}
+              className={`text-xs font-bold ${attempt.passed
+                ? "text-green-600"
+                : "text-red-600"
+                }`}
             >
               {attempt.passed
                 ? isUrdu
@@ -240,6 +278,8 @@ export default function QuizAttemptReview({
         ==================================================== */}
 
         <div className="mt-6 grid gap-3 sm:grid-cols-3">
+          {/* Correct Answers */}
+
           <div className="rounded-2xl bg-slate-50 p-4">
             <p className="text-xs font-medium text-slate-500">
               {isUrdu
@@ -253,6 +293,8 @@ export default function QuizAttemptReview({
             </p>
           </div>
 
+          {/* Score */}
+
           <div className="rounded-2xl bg-slate-50 p-4">
             <p className="text-xs font-medium text-slate-500">
               {isUrdu
@@ -264,6 +306,8 @@ export default function QuizAttemptReview({
               {attempt.score}%
             </p>
           </div>
+
+          {/* Passing Marks */}
 
           <div className="rounded-2xl bg-slate-50 p-4">
             <p className="text-xs font-medium text-slate-500">
@@ -308,21 +352,19 @@ export default function QuizAttemptReview({
             return (
               <article
                 key={answer.id}
-                className={`rounded-3xl border bg-white p-6 shadow-sm ${
-                  answer.isCorrect
-                    ? "border-green-200"
-                    : "border-red-200"
-                }`}
+                className={`rounded-3xl border bg-white p-6 shadow-sm ${answer.isCorrect
+                  ? "border-green-200"
+                  : "border-red-200"
+                  }`}
               >
                 {/* Question heading */}
 
                 <div className="flex items-start gap-4">
                   <div
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-                      answer.isCorrect
-                        ? "bg-green-100 text-green-700"
-                        : "bg-red-100 text-red-700"
-                    }`}
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${answer.isCorrect
+                      ? "bg-green-100 text-green-700"
+                      : "bg-red-100 text-red-700"
+                      }`}
                   >
                     {index + 1}
                   </div>
@@ -330,11 +372,10 @@ export default function QuizAttemptReview({
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className={`rounded-full px-3 py-1 text-xs font-bold ${
-                          answer.isCorrect
-                            ? "bg-green-100 text-green-700"
-                            : "bg-red-100 text-red-700"
-                        }`}
+                        className={`rounded-full px-3 py-1 text-xs font-bold ${answer.isCorrect
+                          ? "bg-green-100 text-green-700"
+                          : "bg-red-100 text-red-700"
+                          }`}
                       >
                         {answer.isCorrect
                           ? isUrdu
@@ -362,11 +403,10 @@ export default function QuizAttemptReview({
                   </p>
 
                   <div
-                    className={`mt-2 rounded-2xl border p-4 ${
-                      answer.isCorrect
-                        ? "border-green-200 bg-green-50"
-                        : "border-red-200 bg-red-50"
-                    }`}
+                    className={`mt-2 rounded-2xl border p-4 ${answer.isCorrect
+                      ? "border-green-200 bg-green-50"
+                      : "border-red-200 bg-red-50"
+                      }`}
                   >
                     <p className="text-sm font-medium text-slate-800">
                       {selectedAnswer ||
